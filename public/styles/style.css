@@ -192,11 +192,14 @@
   scrollbar-width: none;
   cursor: grab;
 }
+.archive-content img {
+  cursor: pointer;
+}
 .archive-content.is-dragging, .archive-content.is-dragging img {
   cursor: grabbing;
 }
 
-/*** ALBUM: TIMELINE ***/
+/*** ALBUM: TIMELINE/DEFAULT ***/
 .archive-photos {
   display: flex;
   align-items: flex-start;
@@ -251,6 +254,9 @@
   position: absolute;
   left: var(--gallery-photo-x);
   top: var(--gallery-photo-y);
+}
+.archive-container:has(.view-gallery.is-selected) .archive-photos:not(:has(> img.is-selected)) img {
+  translate: calc(var(--archive-photo-width) * var(--gallery-parallax-x, 0)) calc(var(--archive-photo-height) * var(--gallery-parallax-y, 0));
 }
 
 .title {

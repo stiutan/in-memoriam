@@ -3,10 +3,10 @@ export const images = [
   { src: "assets/photos/20190201-3.jpg", width: 1440, height: 954 },
   { src: "assets/photos/20190201-4.jpg", width: 1440, height: 954 },
   { src: "assets/photos/20190401-1.jpg", width: 1440, height: 965 },
-  { src: "assets/photos/20201005-1.jpg?v=5f53a96d", width: 954, height: 1440 },
+  { src: "assets/photos/20201005-1.jpg", width: 954, height: 1440 },
   { src: "assets/photos/20201005-2.jpg", width: 1440, height: 955 },
   { src: "assets/photos/20201005-3.jpg", width: 1440, height: 955 },
-  { src: "assets/photos/20201005-4.jpg?v=af20ee97", width: 963, height: 1440 },
+  { src: "assets/photos/20201005-4.jpg", width: 963, height: 1440 },
   { src: "assets/photos/20210902-1.jpg", width: 1440, height: 965 },
   { src: "assets/photos/20210902-2.jpg", width: 1440, height: 965 },
   { src: "assets/photos/20210902-3.jpg", width: 1440, height: 965 },
@@ -43,4 +43,7 @@ export const images = [
   { src: "assets/photos/20240813-11.jpg", width: 1440, height: 1025 },
   { src: "assets/photos/20240813-12.jpg", width: 934, height: 1440 },
   { src: "assets/photos/20240813-13.jpg", width: 999, height: 1440 },
-];
+].map((img) => ({
+  ...img,
+  id: img.src,
+}));

@@ -1,31 +1,32 @@
 import { setUpPhotos } from "./archive-photos.js";
 
 export function setUpArchive() {
-  // photos
   setUpPhotos();
-  setUpPhotoFocus();
 
-  // views
   setUpTimelineHorizontalScroll();
+  const resetParallax = setUpGalleryParallax();
+  const clearPhotoFocus = setUpPhotoFocus(resetParallax);
 
-  // general
-  setUpArchiveDrag();
+  setUpArchiveDrag(() => {
+    clearPhotoFocus();
+    resetParallax();
+  });
   setUpArchiveNewView();
 }
 
-function setUpPhotoFocus() {
+function setUpPhotoFocus(resetParallax) {
   const container = document.querySelector(".archive-container");
   const content = document.querySelector(".archive-content");
   const photos = document.querySelector(".archive-photos");
 
-  function deselectPhoto() {
-    photos.querySelector("img.is-selected")?.classList.remove("is-selected");
-  }
+  const deselectPhoto = () => {
+    selectedPhotoOrNull()?.classList.remove("is-selected");
+  };
 
-  function clearPhotoFocus() {
+  const clearPhotoFocus = () => {
     deselectPhoto();
     photos.style.removeProperty("transform"); // go back to og position and size
-  }
+  };
 
   content.addEventListener("click", (event) => {
     if (!isArchiveActive()) return;
@@ -39,6 +40,7 @@ function setUpPhotoFocus() {
     deselectPhoto();
     photo.classList.add("is-selected");
 
+    resetParallax();
     focusPhoto(content, photos, photo);
   });
 
@@ -50,7 +52,7 @@ function setUpPhotoFocus() {
 
   // keep centered if content changes size
   new ResizeObserver(() => {
-    const selected = photos.querySelector("img.is-selected");
+    const selected = selectedPhotoOrNull();
     if (selected) {
       focusPhoto(content, photos, selected);
     }
@@ -58,10 +60,13 @@ function setUpPhotoFocus() {
 
   container.addEventListener("archiveviewchange", () => {
     photos.style.transition = "none";
+    resetParallax();
     clearPhotoFocus();
     setUpArchiveNewView();
     photos.style.removeProperty("transition");
   });
+
+  return clearPhotoFocus;
 }
 
 function focusPhoto(content, photos, photo) {
@@ -102,6 +107,11 @@ function focusPhoto(content, photos, photo) {
   photos.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
 }
 
+function selectedPhotoOrNull() {
+  const photos = document.querySelector(".archive-photos");
+  return photos.querySelector("img.is-selected");
+}
+
 // when timeline view is in landscape, we convert vertical scrolling to horizontal scrolling
 function setUpTimelineHorizontalScroll() {
   const content = document.querySelector(".archive-content");
@@ -111,8 +121,7 @@ function setUpTimelineHorizontalScroll() {
     "wheel",
     (event) => {
       if (
-        !isArchiveActive() ||
-        !isTimelineViewSelected() ||
+        !isTimelineViewActive() ||
         !landscape.matches || // we only want to convert to horizontal scroll for landscape views
         event.ctrlKey || // when ctrl is held, browsers can register this as pinch/zoom -- ignore
         event.deltaX !== 0 || // means there's already horizontal movement
@@ -137,14 +146,99 @@ function setUpTimelineHorizontalScroll() {
   );
 }
 
-function setUpArchiveDrag() {
+function setUpGalleryParallax() {
+  const content = document.querySelector(".archive-content");
+  const photos = content.querySelector(".archive-photos");
+  const parallaxStrength = 0.3;
+  const parallaxDistancePerFrame = 0.1; // move 10% of the distance per frame, progressively getting smaller
+
+  let targetX = 0;
+  let targetY = 0;
+  let currX = 0;
+  let currY = 0;
+  let frame = null;
+
+  const animateParallax = () => {
+    // move 10% of the distance per frame, progressively getting smaller
+    currX += (targetX - currX) * parallaxDistancePerFrame;
+    currY += (targetY - currY) * parallaxDistancePerFrame;
+
+    const distance = Math.hypot(targetX - currX, targetY - currY);
+
+    if (distance < 0.001) {
+      currX = targetX;
+      currY = targetY;
+      frame = null;
+    } else {
+      frame = requestAnimationFrame(animateParallax);
+    }
+
+    photos.style.setProperty("--gallery-parallax-x", currX * parallaxStrength);
+    photos.style.setProperty("--gallery-parallax-y", currY * parallaxStrength);
+  };
+
+  const setParallaxTarget = (x, y) => {
+    targetX = x;
+    targetY = y;
+
+    if (frame === null) {
+      frame = requestAnimationFrame(animateParallax);
+    }
+  };
+
+  const resetParallax = () => {
+    if (frame !== null) {
+      cancelAnimationFrame(frame);
+    }
+
+    frame = null;
+    targetX = 0;
+    targetY = 0;
+    currX = 0;
+    currY = 0;
+    photos.style.removeProperty("--gallery-parallax-x");
+    photos.style.removeProperty("--gallery-parallax-y");
+  };
+
+  content.addEventListener("pointermove", (event) => {
+    if (
+      !isGalleryViewActive() ||
+      !isMousePointer(event) || // touch/pen dont need parallax
+      event.buttons !== 0 || // avoids when mouse button is held down -- will conflict with dragging
+      selectedPhotoOrNull() // no parallax when focused on a photo
+    ) {
+      return;
+    }
+
+    const rect = content.getBoundingClientRect();
+
+    // x & y run 0...1 from left/top to right/bottom
+    const x = (event.clientX - rect.left) / rect.width;
+    const y = (event.clientY - rect.top) / rect.height;
+
+    // map x & y to -1...1 (0 == center) -> used by motion (translate CSS)
+    const mappedX = 2 * x - 1;
+    const mappedY = 2 * y - 1;
+
+    setParallaxTarget(mappedX, mappedY);
+  });
+
+  content.addEventListener("pointerleave", (event) => {
+    if (!isMousePointer(event) || !isGalleryViewActive()) return;
+    setParallaxTarget(0, 0);
+  });
+
+  return resetParallax;
+}
+
+function setUpArchiveDrag(clearFocusAndParallax) {
   const content = document.querySelector(".archive-content");
   let drag = null;
 
   content.addEventListener("pointerdown", (event) => {
     if (
       !isArchiveActive() ||
-      event.pointerType !== "mouse" || // only apply to mouse events (touch/pen scrolling handled already)
+      !isMousePointer(event) || // touch/pen scrolling handled already
       event.button !== 0 // dragging should only apply to primary mouse button
     ) {
       return;
@@ -178,6 +272,7 @@ function setUpArchiveDrag() {
         return;
       }
 
+      clearFocusAndParallax();
       content.setPointerCapture(event.pointerId);
       content.classList.add("is-dragging");
     }
@@ -235,9 +330,21 @@ function fadeInArchivePhotos() {
 
 // helper funcs
 
+function isMousePointer(event) {
+  return event.pointerType === "mouse"; // otherwise touch/pen -- dragging/parallax only for mouse pointers
+}
+
 function isArchiveActive() {
   const archive = document.querySelector(".archive-container");
   return archive.classList.contains("is-active");
+}
+
+function isTimelineViewActive() {
+  return isArchiveActive() && isTimelineViewSelected();
+}
+
+function isGalleryViewActive() {
+  return isArchiveActive() && isGalleryViewSelected();
 }
 
 function isTimelineViewSelected() {

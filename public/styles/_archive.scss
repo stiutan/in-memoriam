@@ -19,13 +19,17 @@
   scrollbar-width: none;
   cursor: grab;
 
+  img {
+    cursor: pointer;
+  }
+
   &.is-dragging,
   &.is-dragging img {
     cursor: grabbing;
   }
 }
 
-/*** ALBUM: TIMELINE ***/
+/*** ALBUM: TIMELINE/DEFAULT ***/
 
 .archive-photos {
   display: flex;
@@ -94,6 +98,15 @@
       position: absolute;
       left: var(--gallery-photo-x);
       top: var(--gallery-photo-y);
+    }
+
+    &:not(:has(> img.is-selected)) {
+      img {
+        translate: calc(
+            var(--archive-photo-width) * var(--gallery-parallax-x, 0)
+          )
+          calc(var(--archive-photo-height) * var(--gallery-parallax-y, 0));
+      }
     }
   }
 }

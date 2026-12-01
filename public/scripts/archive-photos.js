@@ -25,6 +25,7 @@ export function setUpPhotos() {
     photo.src = image.src;
     photo.width = image.width;
     photo.height = image.height;
+    photo.dataset.photoId = image.id;
     photo.loading = "lazy"; // loads only when viewable on screen
     photo.draggable = false; // prevents dragging a copy of image
 
@@ -60,7 +61,7 @@ function getGalleryImgPosition(image, numImages, positionsByImage) {
 
   const getSize = ({ isCenterImage } = {}) => {
     const centerSize = 235;
-    const minSize = 105;
+    const minSize = 110;
     const maxSize = 260;
     const sizeBias = 1.45; // favor smaller photos;
 
