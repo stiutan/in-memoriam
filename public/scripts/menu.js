@@ -7,7 +7,12 @@ function setUpMenus() {
   const menus = document.querySelectorAll(".menu");
   menus.forEach((menu) => {
     const title = menu.querySelector(".menu-title");
-    title.addEventListener("click", () => menu.classList.toggle("is-open"));
+    title.addEventListener("click", () => {
+      const shouldOpen = !menu.classList.contains("is-open");
+      menus.forEach((item) =>
+        item.classList.toggle("is-open", item === menu && shouldOpen),
+      );
+    });
   });
 
   setUpMenuReset(menus);

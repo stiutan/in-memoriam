@@ -7,7 +7,6 @@ export function setUpPhotos() {
 
   const photos = document.querySelector(".archive-photos");
 
-  // const positions = [];
   const positionsByImage = new Map();
 
   const centerImage = images[Math.floor(Math.random() * images.length)];
@@ -16,7 +15,6 @@ export function setUpPhotos() {
     images.length,
     positionsByImage,
   );
-  // positions.push(centerPosition);
   positionsByImage.set(centerImage, centerPosition);
 
   images.forEach((image) => {

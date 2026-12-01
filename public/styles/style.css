@@ -128,7 +128,7 @@
 }
 .menu-container {
   display: flex;
-  gap: 24px;
+  gap: 32px;
   position: absolute;
   top: 12px;
   right: 16px;
@@ -177,6 +177,21 @@
   transition-delay: 0.3s;
 }
 
+@media (orientation: landscape) {
+  .menu-container {
+    align-items: flex-start;
+  }
+  .menu:not(:last-child) {
+    position: relative;
+  }
+  .menu:not(:last-child) .menu-option-container {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    inline-size: -moz-max-content;
+    inline-size: max-content;
+  }
+}
 .archive-container {
   position: relative;
   height: 100dvh;
