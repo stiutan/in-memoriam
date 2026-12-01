@@ -1,0 +1,20 @@
+@use "variables" as var;
+
+.title {
+  grid-area: 1 / 1 / 3;
+  align-self: start;
+  justify-self: start;
+
+  // let title scroll up and pin it at inset-block-start
+  position: sticky;
+  top: var.$title-and-menu-padding-top-bottom;
+  margin-left: var.$title-and-menu-padding-left-right;
+  z-index: 1;
+
+  // we calculate where to start this text on intro page
+  margin-block-start: var(--intro-title-offset, 0px);
+}
+
+.outer-container:has(> .archive-container.is-active) > .title {
+  margin-block-start: 0;
+}

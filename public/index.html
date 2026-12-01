@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inconsolata:wght@400;500;600&amp;display=swap"
+      rel="stylesheet" />
+
+    <link href="styles/style.css" rel="stylesheet" />
+
+    <link
+      rel="icon"
+      href="./assets/favicon.svg"
+      type="image/svg+xml"
+      sizes="any" />
+    <title>in memoriam</title>
+  </head>
+
+  <body>
+    <main class="outer-container">
+      <button class="title" type="button" disabled>
+        <span class="title-select-indicator">[</span>
+        in memoriam
+        <span class="title-select-indicator">]</span>
+      </button>
+
+      <section class="intro-container">
+        <div class="intro-image-container">
+          <img
+            class="intro-image is-stacked is-visible"
+            src="assets/intro/intro-1.jpg" />
+          <img class="intro-image" src="assets/intro/intro-2.jpg" />
+          <img class="intro-image" src="assets/intro/intro-3.jpg" />
+          <img class="intro-image" src="assets/intro/intro-4.jpg" />
+          <img class="intro-image" src="assets/intro/intro-5.jpg" />
+          <img class="intro-image" src="assets/intro/intro-6.jpg" />
+        </div>
+        <div class="intro-text-container">
+          <h1 class="intro-text intro-title-placeholder"></h1>
+          <p class="intro-text intro-subtitle">
+            for the moments captured then forgotten.<br />a [decaying] digital
+            archive.
+          </p>
+          <p class="intro-text intro-description">
+            exploring a world where our photographed<br />memories are as
+            unreliable as our own.
+          </p>
+        </div>
+      </section>
+
+      <section class="archive-container">
+        <div class="menu-container">
+          <div class="menu">
+            <button class="menu-title" type="button">
+              <span class="menu-title-indicator">
+                <span class="menu-title-select-indicator">[</span>
+                <span class="menu-title-closed-indicator">-</span>
+                <span class="menu-title-opened-indicator">+</span>
+                <span class="menu-title-select-indicator">]</span>
+              </span>
+              view type
+            </button>
+            <div class="menu-option-container">
+              <button class="menu-option view-timeline" type="button">
+                timeline
+              </button>
+              <span class="menu-option-divider">/</span>
+              <button
+                class="menu-option view-gallery is-selected"
+                type="button">
+                gallery
+              </button>
+            </div>
+          </div>
+          <div class="menu">
+            <button class="menu-title" type="button">
+              <span class="menu-title-indicator">
+                <span class="menu-title-select-indicator">[</span>
+                <span class="menu-title-closed-indicator">-</span>
+                <span class="menu-title-opened-indicator">+</span>
+                <span class="menu-title-select-indicator">]</span>
+              </span>
+              memory loss rate
+            </button>
+            <div class="menu-option-container">
+              <button class="menu-option rate-day" type="button">1d</button>
+              <span class="menu-option-divider">/</span>
+              <button class="menu-option rate-month" type="button">1m</button>
+              <span class="menu-option-divider">/</span>
+              <button class="menu-option rate-year is-selected" type="button">
+                1y
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="archive-content" role="region">
+          <div class="archive-photos"></div>
+        </div>
+      </section>
+    </main>
+
+    <script type="module" src="scripts/main.js"></script>
+  </body>
+</html>

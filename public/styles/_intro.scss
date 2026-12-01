@@ -1,0 +1,143 @@
+@use "variables" as var;
+
+/*** GRID SPACING ***/
+
+.intro-container {
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  row-gap: 48px;
+  padding: 16px;
+  padding-bottom: clamp(24px, 3.2dvh, 48px);
+}
+
+.intro-image-container {
+  align-self: stretch;
+  position: relative;
+
+  .intro-image {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    display: block;
+    width: min(100%, 560px);
+    height: min(100%, 60dvh);
+    object-fit: contain;
+  }
+}
+
+.intro-text-container {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  align-items: baseline;
+  row-gap: 20px;
+
+  .intro-title-placeholder {
+    grid-column: 1 / 3;
+    min-block-size: var.$title-line-height;
+    align-self: start;
+  }
+
+  .intro-subtitle {
+    grid-column: 3 / 7;
+  }
+
+  .intro-description {
+    grid-column: 7 / 11;
+  }
+
+  .intro-text {
+    margin: 0;
+    font-size: 14px;
+    text-transform: uppercase;
+  }
+}
+
+@media (width < var.$media-xl) {
+  .intro-text-container {
+    .intro-title-placeholder {
+      grid-column: 1 / 4;
+    }
+
+    .intro-subtitle {
+      grid-column: 4 / 8;
+    }
+
+    .intro-description {
+      grid-column: 8 / 13;
+    }
+  }
+}
+
+@media (width < var.$media-lg) {
+  .intro-image-container .intro-image {
+    inset: 0 auto auto 0;
+    margin: 0;
+    width: 100%;
+    height: auto;
+    max-height: 100%;
+    object-fit: cover;
+    object-position: center;
+  }
+
+  .intro-text-container {
+    .intro-subtitle,
+    .intro-description {
+      grid-column: 4 / -1;
+    }
+
+    .intro-description {
+      grid-row: 2;
+    }
+  }
+}
+
+@media (width < var.$media-sm) {
+  .intro-text-container {
+    .intro-title-placeholder,
+    .intro-subtitle,
+    .intro-description {
+      grid-column: 1 / -1;
+    }
+
+    .intro-subtitle {
+      grid-row: 2;
+    }
+
+    .intro-description {
+      grid-row: 3;
+    }
+  }
+}
+
+/*** IMG ANIMATION ***/
+
+.intro-image {
+  opacity: 0;
+}
+
+// for lg screens, stack imgs w offset
+@media (width >= var.$media-lg) {
+  .intro-image-container {
+    .is-stacked {
+      opacity: 1;
+    }
+
+    @for $i from 1 through 6 {
+      .intro-image:nth-child(#{$i}) {
+        transform: translate(($i - 1) * 2px, ($i - 1) * 4px);
+      }
+    }
+  }
+}
+
+// for sm screens, crossfade imgs
+@media (width < var.$media-lg) {
+  .intro-image {
+    transition: opacity 600ms ease;
+
+    &.is-visible {
+      opacity: 1;
+    }
+  }
+}

@@ -1,0 +1,139 @@
+@use "variables" as var;
+
+/*** TITLE AND MENU TEXT STYLING ***/
+
+.title,
+.title span,
+.menu-container button,
+.menu-container span {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.title,
+.menu-title {
+  text-transform: uppercase;
+}
+
+.title:enabled,
+.menu-container button {
+  cursor: pointer;
+}
+
+.title {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var.$title-gap;
+
+  font-weight: 600;
+  font-size: 14px;
+  line-height: var.$title-line-height;
+
+  .title-select-indicator {
+    // needed to ensure all indicator spacing is correct
+    font-size: inherit;
+    visibility: hidden;
+
+    &:first-child {
+      margin-inline-start: calc(
+        0px - var.$single-indicator-size - var.$title-gap
+      );
+    }
+  }
+
+  &:enabled:is(:hover, :focus-visible, :active) {
+    .title-select-indicator {
+      visibility: visible;
+    }
+  }
+
+  &:focus-visible {
+    outline: none;
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset: -3px -3px -3px
+        calc(0px - var.$single-indicator-size - var.$title-gap - 3px);
+      border: 2px solid currentColor;
+      border-radius: 4px;
+      pointer-events: none;
+    }
+  }
+}
+
+/*** MENU OPTION COLORS ***/
+
+.menu {
+  .menu-option-divider {
+    color: var.$color-text-secondary;
+  }
+
+  .menu-option:not(.is-selected) {
+    color: var.$color-text-secondary;
+
+    &:hover {
+      color: var.$color-text-secondary-hover;
+    }
+  }
+}
+
+/*** MENU INDICATORS ***/
+
+.menu {
+  font-size: 12px;
+
+  button,
+  span {
+    // needed to ensure all indicator spacing is correct
+    font-size: inherit;
+  }
+
+  .menu-title {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var.$menu-title-gap;
+
+    .menu-title-indicator {
+      display: inline-flex;
+      inline-size: var.$triple-indicator-size;
+      margin-inline-start: calc(
+        0px - var.$single-indicator-size - var.$menu-title-gap
+      );
+    }
+  }
+}
+
+.menu-title-select-indicator {
+  visibility: hidden;
+
+  .menu.is-open &,
+  .menu-title:hover &,
+  .menu-title:focus-visible & {
+    visibility: visible;
+  }
+}
+
+.menu-title-opened-indicator {
+  display: none;
+
+  .menu.is-open & {
+    display: inline;
+  }
+}
+
+.menu-title-closed-indicator {
+  display: inline;
+
+  .menu.is-open & {
+    display: none;
+  }
+}
+
+@media (hover: none) {
+  .archive-container.is-active .menu-title-select-indicator {
+    visibility: visible;
+  }
+}

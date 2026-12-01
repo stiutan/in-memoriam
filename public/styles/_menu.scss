@@ -1,0 +1,64 @@
+@use "variables" as var;
+
+.menu-container {
+  display: flex;
+  gap: 24px;
+
+  position: absolute;
+  top: var.$title-and-menu-padding-top-bottom;
+  right: var.$title-and-menu-padding-left-right;
+  z-index: 1;
+
+  visibility: visible;
+
+  .outer-container:not(:has(> .archive-container.is-active)) & {
+    visibility: hidden;
+  }
+}
+
+@media (orientation: portrait) {
+  .menu-container {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+
+    top: auto;
+    right: auto;
+    bottom: var.$title-and-menu-padding-top-bottom;
+    left: var.$title-and-menu-padding-left-right;
+  }
+}
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: start;
+
+  .menu-option-container {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: max-content;
+    grid-template-rows: 0fr;
+    column-gap: 4px;
+    margin-inline-start: calc(
+      var.$triple-indicator-size - var.$single-indicator-size
+    );
+
+    overflow: hidden;
+    visibility: hidden;
+    transition:
+      grid-template-rows 0.3s ease,
+      visibility 0s 0.3s;
+
+    > * {
+      min-height: 0;
+    }
+  }
+
+  &.is-open .menu-option-container {
+    grid-template-rows: 1fr;
+    visibility: visible;
+    transition-delay: 0.3s;
+  }
+}

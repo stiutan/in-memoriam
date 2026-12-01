@@ -1,0 +1,21 @@
+$font-family: "Inconsolata", monospace;
+$serif-font-family: "Cactus Classical Serif", Georgia, serif;
+$sans-serif-font-family: "Hanken Grotesk", Arial, sans-serif;
+
+$color-text-primary: #242321;
+$color-text-secondary: #89837e;
+$color-text-secondary-hover: #75716d;
+
+$media-sm: 600px;
+$media-lg: 992px;
+$media-xl: 1600px;
+
+// shared variables between title and menu
+$title-and-menu-padding-top-bottom: 12px;
+$title-and-menu-padding-left-right: 16px;
+
+$title-line-height: 16px;
+$title-gap: 2px;
+$menu-title-gap: 4px;
+$single-indicator-size: 1ch;
+$triple-indicator-size: 3ch;

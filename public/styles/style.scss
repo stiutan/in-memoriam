@@ -1,0 +1,41 @@
+@use "variables" as var;
+@use "intro";
+@use "archive";
+@use "title";
+@use "title-and-menu";
+
+* {
+  box-sizing: border-box;
+  font-family: var.$font-family;
+}
+
+html {
+  overscroll-behavior-y: none; // lose the rubber band bounce when scrolling past
+  overflow-anchor: none;
+  scrollbar-width: none;
+}
+
+body {
+  color: var.$color-text-primary;
+  margin: 0;
+}
+
+.outer-container {
+  display: grid;
+
+  > .intro-container {
+    grid-area: 1 / 1;
+  }
+
+  > .archive-container {
+    grid-area: 2 / 1;
+  }
+}
+
+// when archive is active, lock it into place --
+// intro should be hidden
+.outer-container:has(.archive-container.is-active) {
+  > .intro-container {
+    display: none;
+  }
+}
