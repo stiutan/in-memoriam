@@ -213,6 +213,9 @@
 .archive-content img {
   cursor: pointer;
 }
+.archive-content img.is-selected {
+  cursor: default;
+}
 .archive-content.is-dragging, .archive-content.is-dragging img {
   cursor: grabbing;
 }

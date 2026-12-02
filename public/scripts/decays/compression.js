@@ -1,4 +1,4 @@
-const jpegQualityPerStep = 0.35;
+const jpegQualityPerStep = 0.25;
 
 export async function compress(canvas) {
   // encode image to memory at 35% quality

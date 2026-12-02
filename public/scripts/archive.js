@@ -145,6 +145,7 @@ function setUpTimelineHorizontalScroll() {
 }
 
 function setUpGalleryParallax() {
+  const outer = document.querySelector(".outer-container");
   const content = document.querySelector(".archive-content");
   const photos = content.querySelector(".archive-photos");
   const parallaxStrength = 0.3;
@@ -198,7 +199,7 @@ function setUpGalleryParallax() {
     photos.style.removeProperty("--gallery-parallax-y");
   };
 
-  content.addEventListener("pointermove", (event) => {
+  outer.addEventListener("pointermove", (event) => {
     if (
       !isGalleryViewActive() ||
       !isMousePointer(event) || // touch/pen dont need parallax
@@ -221,7 +222,7 @@ function setUpGalleryParallax() {
     setParallaxTarget(mappedX, mappedY);
   });
 
-  content.addEventListener("pointerleave", (event) => {
+  outer.addEventListener("pointerleave", (event) => {
     if (!isMousePointer(event) || !isGalleryViewActive()) return;
     setParallaxTarget(0, 0);
   });
@@ -311,6 +312,8 @@ function centerArchiveView() {
 
 function fadeInArchivePhotos() {
   document.querySelectorAll(".archive-photos > img").forEach((photo) => {
+    if (!photo.hasAttribute("src")) return;
+
     for (const animation of photo.getAnimations()) {
       if (animation.id === "archive-fade") animation.cancel();
     }

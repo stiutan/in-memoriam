@@ -21,6 +21,10 @@
 
   img {
     cursor: pointer;
+
+    &.is-selected {
+      cursor: default;
+    }
   }
 
   &.is-dragging,

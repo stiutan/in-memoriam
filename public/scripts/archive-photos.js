@@ -6,6 +6,7 @@ const galleryPadding = 48;
 export function setUpPhotos() {
   if (images.length === 0) return;
 
+  const archive = document.querySelector(".archive-container");
   const photos = document.querySelector(".archive-photos");
 
   const positionsByImage = new Map();
@@ -18,8 +19,7 @@ export function setUpPhotos() {
   );
   positionsByImage.set(centerImage, centerPosition);
 
-  const selectedRate = document.querySelector("[data-rate].is-selected");
-  const rate = selectedRate?.dataset.rate ?? "y";
+  const setPhotosToData = setUpPhotoDecay(archive);
 
   images.forEach((image) => {
     const photo = document.createElement("img");
@@ -29,15 +29,6 @@ export function setUpPhotos() {
     photo.dataset.photoId = image.id;
     photo.loading = "lazy"; // loads only when viewable on screen
     photo.draggable = false; // prevents dragging a copy of image
-
-    if (image === centerImage) {
-      photo.style.visibility = "hidden";
-
-      const numSteps = getNumSteps(image.date, rate);
-      showDecayedPhoto(photo, image, numSteps).catch(console.error);
-    } else {
-      photo.src = image.src;
-    }
 
     const position = getGalleryImgPosition(
       image,
@@ -53,6 +44,7 @@ export function setUpPhotos() {
     photo.style.setProperty("--archive-photo-height", `${position.height}px`);
 
     photos.append(photo);
+    setPhotosToData(photo, image);
   });
 
   const size = getGallerySize(positionsByImage);
@@ -121,6 +113,51 @@ function getGalleryImgPosition(image, numImages, positionsByImage) {
   }
 }
 
+function setUpPhotoDecay(archive) {
+  const selectedRate = archive.querySelector("[data-rate].is-selected");
+  let rate = selectedRate?.dataset.rate ?? "y";
+
+  const photosToData = new Map();
+  const visiblePhotos = new Set();
+
+  // check if steps have increased based on time, update images as needed
+  const updatePhoto = (photo) => {
+    const data = photosToData.get(photo);
+    const numSteps = getNumSteps(data.image.date, rate);
+
+    if (data.displayedSteps !== numSteps) {
+      data.displayedSteps = numSteps;
+      decayPhoto(photo, data, numSteps).catch(console.error);
+    }
+  };
+
+  // check which photos are on screen
+  const observer = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      const photo = entry.target;
+
+      if (entry.isIntersecting) {
+        visiblePhotos.add(photo);
+        updatePhoto(photo);
+      } else {
+        visiblePhotos.delete(photo);
+      }
+    }
+  });
+
+  // listen for rate changes, update photos when changed
+  archive.addEventListener("ratechange", (event) => {
+    rate = event.target.dataset.rate;
+    visiblePhotos.forEach(updatePhoto);
+  });
+
+  return function setPhotosToData(photo, image) {
+    photo.style.visibility = "hidden";
+    photosToData.set(photo, { image, displayedSteps: null });
+    observer.observe(photo);
+  };
+}
+
 function getGallerySize(positionsByImage) {
   let right = 0;
   let bottom = 0;
@@ -133,9 +170,51 @@ function getGallerySize(positionsByImage) {
   return { width: right + galleryPadding, height: bottom + galleryPadding };
 }
 
-async function showDecayedPhoto(photo, image, numSteps) {
-  const canvas = await decay(image, numSteps);
-  photo.src = canvas.toDataURL();
-  await photo.decode(); // wait til photo is ready
+async function decayPhoto(photo, data, numSteps) {
+  const decayedCanvas = await decay(data.image, numSteps);
+  const decayedImage = new Image();
+  decayedImage.src = decayedCanvas.toDataURL();
+  await decayedImage.decode(); // wait til decayed image to display is ready
+
+  if (data.displayedSteps !== numSteps) {
+    return;
+  }
+
+  const isFirstReveal = !photo.hasAttribute("src");
+
+  let fadeOut;
+  if (!isFirstReveal) {
+    fadeOut = fadeOutPhoto(photo);
+    await fadeOut.finished;
+  }
+
+  // in case rate changed during animation
+  if (data.displayedSteps !== numSteps) {
+    fadeOut?.cancel();
+    return;
+  }
+
+  photo.src = decayedImage.src;
   photo.style.removeProperty("visibility");
+  fadeOut?.cancel();
+
+  const delay = isFirstReveal ? Math.random() * 600 : 0;
+  fadeInPhoto(photo, delay);
+}
+
+function fadeOutPhoto(photo) {
+  return photo.animate([{ opacity: 1 }, { opacity: 0 }], {
+    duration: 120,
+    easing: "ease-in",
+    fill: "forwards",
+  });
+}
+
+function fadeInPhoto(photo, delay = 0) {
+  return photo.animate([{ opacity: 0 }, { opacity: 1 }], {
+    delay,
+    duration: 240,
+    easing: "ease-out",
+    fill: "backwards",
+  });
 }
