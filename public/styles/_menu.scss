@@ -1,5 +1,7 @@
 @use "variables" as var;
 
+$menu-gap: 6px;
+
 .menu-container {
   display: flex;
   gap: 32px;
@@ -36,7 +38,7 @@
 .menu {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: $menu-gap;
   align-items: start;
 
   .menu-option-container {
@@ -45,9 +47,7 @@
     grid-auto-columns: max-content;
     grid-template-rows: 0fr;
     column-gap: 4px;
-    margin-inline-start: calc(
-      var.$triple-indicator-size + var.$menu-title-gap
-    );
+    margin-inline-start: calc(var.$triple-indicator-size + var.$menu-title-gap);
 
     overflow: hidden;
     visibility: hidden;
@@ -77,7 +77,7 @@
 
     .menu-option-container {
       position: absolute;
-      top: calc(100% + 4px);
+      top: calc(100% + $menu-gap);
       left: 0;
       inline-size: max-content;
     }

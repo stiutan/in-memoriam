@@ -2,9 +2,19 @@
 @use "menu";
 
 .archive-container {
+  --archive-images-scale: 1;
+
   position: relative;
   height: 100dvh;
   min-width: 0;
+
+  @media (min-width: var.$media-lg) {
+    --archive-images-scale: 1.12;
+  }
+
+  @media (min-width: var.$media-xl) {
+    --archive-images-scale: 1.45;
+  }
 
   &:not(.is-active) {
     .archive-photos {
@@ -45,14 +55,27 @@
   transition: transform 320ms ease;
 
   img {
+    --scaled-photo-width: calc(
+      var(--archive-photo-width) * var(--archive-images-scale)
+    );
+    --scaled-photo-height: calc(
+      var(--archive-photo-height) * var(--archive-images-scale)
+    );
     display: block;
     flex: none;
-    width: var(--archive-photo-width);
-    height: var(--archive-photo-height);
+    width: var(--scaled-photo-width);
+    height: var(--scaled-photo-height);
   }
 
   &:has(> img.is-selected) > img:not(.is-selected) {
     visibility: hidden;
+  }
+
+  .archive-timeline-date {
+    display: block;
+    padding-inline: 4px;
+    font-size: var.$menu-font-size;
+    text-transform: uppercase;
   }
 }
 
@@ -92,24 +115,43 @@
 
 .archive-container:has([data-view="gallery"].is-selected) {
   .archive-photos {
+    --scaled-gallery-width: calc(
+      var(--gallery-width) * var(--archive-images-scale) + #{2 *
+        var.$gallery-padding}
+    );
+    --scaled-gallery-height: calc(
+      var(--gallery-height) * var(--archive-images-scale) + #{2 *
+        var.$gallery-padding}
+    );
     position: relative;
     display: block;
-    width: max(100%, var(--gallery-width));
-    height: max(100%, var(--gallery-height));
+    width: max(100%, var(--scaled-gallery-width));
+    height: max(100%, var(--scaled-gallery-height));
 
     img {
       position: absolute;
-      left: var(--gallery-photo-x);
-      top: var(--gallery-photo-y);
+      left: calc(
+        var(--gallery-photo-x) * var(--archive-images-scale) +
+          var.$gallery-padding + (100% - var(--scaled-gallery-width)) / 2
+      );
+      top: calc(
+        var(--gallery-photo-y) * var(--archive-images-scale) +
+          var.$gallery-padding + (100% - var(--scaled-gallery-height)) / 2
+      );
     }
 
     &:not(:has(> img.is-selected)) {
       img {
         translate: calc(
-            var(--archive-photo-width) * var(--gallery-parallax-x, 0)
+            var(--scaled-photo-width) * var(--gallery-parallax-x, 0)
           )
-          calc(var(--archive-photo-height) * var(--gallery-parallax-y, 0));
+          calc(var(--scaled-photo-height) * var(--gallery-parallax-y, 0));
       }
+    }
+
+    .archive-timeline-date {
+      display: none;
+      flex: none;
     }
   }
 }

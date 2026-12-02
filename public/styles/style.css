@@ -17,10 +17,15 @@
   inset: 0;
   margin: auto;
   display: block;
-  width: min(100%, 560px);
-  height: min(100%, 60dvh);
   -o-object-fit: contain;
      object-fit: contain;
+}
+@media (width >= 992px) {
+  .intro-image-container .intro-image {
+    width: auto;
+    height: min(100%, 60dvh, 560px);
+    aspect-ratio: 1;
+  }
 }
 
 .intro-text-container {
@@ -156,7 +161,7 @@
 .menu {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
   align-items: start;
 }
 .menu .menu-option-container {
@@ -189,16 +194,27 @@
   }
   .menu:not(:last-child) .menu-option-container {
     position: absolute;
-    top: calc(100% + 4px);
+    top: calc(100% + 6px);
     left: 0;
     inline-size: -moz-max-content;
     inline-size: max-content;
   }
 }
 .archive-container {
+  --archive-images-scale: 1;
   position: relative;
   height: 100dvh;
   min-width: 0;
+}
+@media (min-width: 992px) {
+  .archive-container {
+    --archive-images-scale: 1.12;
+  }
+}
+@media (min-width: 1600px) {
+  .archive-container {
+    --archive-images-scale: 1.45;
+  }
 }
 .archive-container:not(.is-active) .archive-photos {
   visibility: hidden;
@@ -231,13 +247,25 @@
   transition: transform 320ms ease;
 }
 .archive-photos img {
+  --scaled-photo-width: calc(
+    var(--archive-photo-width) * var(--archive-images-scale)
+  );
+  --scaled-photo-height: calc(
+    var(--archive-photo-height) * var(--archive-images-scale)
+  );
   display: block;
   flex: none;
-  width: var(--archive-photo-width);
-  height: var(--archive-photo-height);
+  width: var(--scaled-photo-width);
+  height: var(--scaled-photo-height);
 }
 .archive-photos:has(> img.is-selected) > img:not(.is-selected) {
   visibility: hidden;
+}
+.archive-photos .archive-timeline-date {
+  display: block;
+  padding-inline: 4px;
+  font-size: 12px;
+  text-transform: uppercase;
 }
 
 @media (orientation: landscape) {
@@ -265,18 +293,28 @@
 }
 /*** ALBUM: GALLERY ***/
 .archive-container:has([data-view=gallery].is-selected) .archive-photos {
+  --scaled-gallery-width: calc(
+    var(--gallery-width) * var(--archive-images-scale) + 96px
+  );
+  --scaled-gallery-height: calc(
+    var(--gallery-height) * var(--archive-images-scale) + 96px
+  );
   position: relative;
   display: block;
-  width: max(100%, var(--gallery-width));
-  height: max(100%, var(--gallery-height));
+  width: max(100%, var(--scaled-gallery-width));
+  height: max(100%, var(--scaled-gallery-height));
 }
 .archive-container:has([data-view=gallery].is-selected) .archive-photos img {
   position: absolute;
-  left: var(--gallery-photo-x);
-  top: var(--gallery-photo-y);
+  left: calc(var(--gallery-photo-x) * var(--archive-images-scale) + 48px + (100% - var(--scaled-gallery-width)) / 2);
+  top: calc(var(--gallery-photo-y) * var(--archive-images-scale) + 48px + (100% - var(--scaled-gallery-height)) / 2);
 }
 .archive-container:has([data-view=gallery].is-selected) .archive-photos:not(:has(> img.is-selected)) img {
-  translate: calc(var(--archive-photo-width) * var(--gallery-parallax-x, 0)) calc(var(--archive-photo-height) * var(--gallery-parallax-y, 0));
+  translate: calc(var(--scaled-photo-width) * var(--gallery-parallax-x, 0)) calc(var(--scaled-photo-height) * var(--gallery-parallax-y, 0));
+}
+.archive-container:has([data-view=gallery].is-selected) .archive-photos .archive-timeline-date {
+  display: none;
+  flex: none;
 }
 
 .title {
@@ -416,6 +454,4 @@ body {
 
 .outer-container:has(.archive-container.is-active) > .intro-container {
   display: none;
-}
-
-/*# sourceMappingURL=style.css.map */
+}/*# sourceMappingURL=style.css.map */

@@ -1,8 +1,6 @@
 import { images } from "./images.js";
 import { decay, getNumSteps } from "./decays/decay.js";
 
-const galleryPadding = 48;
-
 export function setUpPhotos() {
   if (images.length === 0) return;
 
@@ -11,25 +9,10 @@ export function setUpPhotos() {
 
   const positionsByImage = new Map();
 
-  const centerImage = images[Math.floor(Math.random() * images.length)];
-  const centerPosition = getGalleryImgPosition(
-    centerImage,
-    images.length,
-    positionsByImage,
-  );
-  positionsByImage.set(centerImage, centerPosition);
-
-  const setPhotosToData = setUpPhotoDecay(archive);
-
-  images.forEach((image) => {
-    const photo = document.createElement("img");
-    photo.alt = image.alt ?? "";
-    photo.width = image.width;
-    photo.height = image.height;
-    photo.dataset.photoId = image.id;
-    photo.loading = "lazy"; // loads only when viewable on screen
-    photo.draggable = false; // prevents dragging a copy of image
-
+  // set up posittions of images
+  const start = Math.floor(Math.random() * images.length);
+  for (let i = 0; i < images.length; i++) {
+    const image = images[(start + i) % images.length];
     const position = getGalleryImgPosition(
       image,
       images.length,
@@ -37,19 +20,56 @@ export function setUpPhotos() {
     );
 
     positionsByImage.set(image, position);
+  }
 
-    photo.style.setProperty("--gallery-photo-x", `${position.x}px`);
-    photo.style.setProperty("--gallery-photo-y", `${position.y}px`);
-    photo.style.setProperty("--archive-photo-width", `${position.width}px`);
-    photo.style.setProperty("--archive-photo-height", `${position.height}px`);
+  // then calculate gallery position/size based on placed photos
+  const {
+    left: galleryLeft,
+    top: galleryTop,
+    width: galleryWidth,
+    height: galleryHeight,
+  } = getGalleryPosition(positionsByImage);
+
+  const setPhotosToData = setUpPhotoDecay(archive);
+
+  // then place images randomly around the center
+  images.forEach((image) => {
+    const {
+      x: photoX,
+      y: photoY,
+      width: photoWidth,
+      height: photoHeight,
+    } = positionsByImage.get(image);
+    const photo = getImageElement(image);
+
+    const galleryPhotoX = photoX - galleryLeft;
+    const galleryPhotoY = photoY - galleryTop;
+    photo.style.setProperty("--gallery-photo-x", `${galleryPhotoX}px`);
+    photo.style.setProperty("--gallery-photo-y", `${galleryPhotoY}px`);
+    photo.style.setProperty("--archive-photo-width", `${photoWidth}px`);
+    photo.style.setProperty("--archive-photo-height", `${photoHeight}px`);
 
     photos.append(photo);
     setPhotosToData(photo, image);
   });
 
-  const size = getGallerySize(positionsByImage);
-  photos.style.setProperty("--gallery-width", `${size.width}px`);
-  photos.style.setProperty("--gallery-height", `${size.height}px`);
+  photos.prepend(getTimelineImgDate(images[0]));
+  photos.append(getTimelineImgDate(images[images.length - 1]));
+
+  photos.style.setProperty("--gallery-width", `${galleryWidth}px`);
+  photos.style.setProperty("--gallery-height", `${galleryHeight}px`);
+}
+
+function getImageElement(image) {
+  const element = document.createElement("img");
+  element.alt = image.alt ?? "";
+  element.width = image.width;
+  element.height = image.height;
+  element.dataset.photoId = image.id;
+  element.loading = "lazy"; // loads only when viewable on screen
+  element.draggable = false; // prevents dragging a copy of image
+
+  return element;
 }
 
 function getGalleryImgPosition(image, numImages, positionsByImage) {
@@ -81,7 +101,7 @@ function getGalleryImgPosition(image, numImages, positionsByImage) {
   const { width, height } = getSize();
 
   if (positionsByImage.size === 0) {
-    const center = galleryPadding + spread / 2;
+    const center = spread / 2;
     const { width, height } = getSize({ isCenterImage: true });
     return {
       x: center - width / 2,
@@ -95,8 +115,8 @@ function getGalleryImgPosition(image, numImages, positionsByImage) {
   for (let attempt = 0; ; attempt++) {
     const area = spread + Math.floor(attempt / 40) * gap;
 
-    const x = galleryPadding + Math.random() * (area - width);
-    const y = galleryPadding + Math.random() * (area - height);
+    const x = Math.random() * (area - width);
+    const y = Math.random() * (area - height);
 
     const isTooClose = [...positionsByImage.values()].some((position) => {
       return (
@@ -111,6 +131,19 @@ function getGalleryImgPosition(image, numImages, positionsByImage) {
 
     if (!isTooClose) return { x, y, width, height };
   }
+}
+
+function getTimelineImgDate(image) {
+  const time = document.createElement("time");
+  time.className = "archive-timeline-date";
+  time.dateTime = new Date(image.date).toISOString().slice(0, 7);
+  time.textContent = new Intl.DateTimeFormat("en", {
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(image.date);
+
+  return time;
 }
 
 function setUpPhotoDecay(archive) {
@@ -145,29 +178,50 @@ function setUpPhotoDecay(archive) {
     }
   });
 
+  const setPhotosToData = (photo, image) => {
+    photo.style.visibility = "hidden";
+    photosToData.set(photo, { image, displayedSteps: null });
+    observer.observe(photo);
+  };
+
+  // when view changes -> update photos to observe
+  archive.addEventListener("viewready", () => {
+    observer.disconnect();
+    visiblePhotos.clear();
+
+    for (const photo of photosToData.keys()) {
+      observer.observe(photo);
+    }
+  });
+
   // listen for rate changes, update photos when changed
   archive.addEventListener("ratechange", (event) => {
     rate = event.target.dataset.rate;
     visiblePhotos.forEach(updatePhoto);
   });
 
-  return function setPhotosToData(photo, image) {
-    photo.style.visibility = "hidden";
-    photosToData.set(photo, { image, displayedSteps: null });
-    observer.observe(photo);
-  };
+  return setPhotosToData;
 }
 
-function getGallerySize(positionsByImage) {
+function getGalleryPosition(positionsByImage) {
+  let left = Infinity;
+  let top = Infinity;
   let right = 0;
   let bottom = 0;
 
   for (const { x, y, width, height } of positionsByImage.values()) {
+    left = Math.min(left, x);
+    top = Math.min(top, y);
     right = Math.max(right, x + width);
     bottom = Math.max(bottom, y + height);
   }
 
-  return { width: right + galleryPadding, height: bottom + galleryPadding };
+  return {
+    left,
+    top,
+    width: right - left,
+    height: bottom - top,
+  };
 }
 
 async function decayPhoto(photo, data, numSteps) {
