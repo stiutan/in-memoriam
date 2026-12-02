@@ -1,0 +1,73 @@
+import { blur } from "./blur.js";
+import { expose } from "./overexposure.js";
+import { compress } from "./compression.js";
+export { getNumSteps } from "./decay-clock.js";
+
+const effects = { blur, expose, compress };
+
+export async function addEffects(canvas, photoId, numSteps) {
+  const steps = decayStepsForPhotoId(photoId, numSteps);
+  for (const step of steps) {
+    await effects[step](canvas);
+  }
+}
+
+export async function decay(image, numSteps, maxEdge = 480) {
+  const base = new Image();
+  base.src = image.src;
+
+  await base.decode(); // wait until base image's pixels are ready to draw
+
+  const { naturalWidth, naturalHeight } = base; // image src's size
+  const longEdge = Math.max(naturalWidth, naturalHeight);
+  const scale = Math.min(1, maxEdge / longEdge);
+
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(naturalHeight * scale));
+
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(base, 0, 0, canvas.width, canvas.height);
+
+  await addEffects(canvas, image.id, numSteps);
+  return canvas;
+}
+
+function seedFromPhotoId(id) {
+  let seed = 2166136261;
+  let num;
+
+  for (const char of id) {
+    num = char.charCodeAt(0); // give character a number
+    seed = Math.imul(seed ^ num, 16777619); // imul multiplies and keeps result within 32 bits
+  }
+
+  return seed >>> 0; // read as nonnegative
+}
+
+// src: https://stackoverflow.com/questions/521295/seeding-the-random-number-generator-in-javascript
+function createSeededRandom(seed) {
+  let state = seed;
+
+  return function random() {
+    state = (state + 0x9e3779b9) >>> 0;
+
+    let mixed = Math.imul(state ^ (state >>> 16), 0x21f0aaad);
+    mixed = Math.imul(mixed ^ (mixed >>> 15), 0x735a2d97);
+
+    return ((mixed ^ (mixed >>> 15)) >>> 0) / 2 ** 32;
+  };
+}
+
+function decayStepsForPhotoId(id, numSteps) {
+  const effectNames = Object.keys(effects);
+  const steps = [];
+  let random = createSeededRandom(seedFromPhotoId(id));
+
+  for (let i = 0; i < numSteps; i++) {
+    const index = Math.floor(random() * effectNames.length);
+    steps.push(effectNames[index]);
+  }
+
+  return steps;
+}

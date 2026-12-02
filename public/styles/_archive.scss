@@ -45,16 +45,15 @@
     flex: none;
     width: var(--archive-photo-width);
     height: var(--archive-photo-height);
-    transition: opacity 200ms ease;
   }
 
   &:has(> img.is-selected) > img:not(.is-selected) {
-    opacity: 0.35;
+    visibility: hidden;
   }
 }
 
 @media (orientation: landscape) {
-  .archive-container:has(.view-timeline.is-selected) {
+  .archive-container:has([data-view="timeline"].is-selected) {
     $menu-height: var.$title-and-menu-padding-top-bottom + 2 *
       var.$title-line-height;
 
@@ -74,7 +73,7 @@
 }
 
 @media (orientation: portrait) {
-  .archive-container:has(.view-timeline.is-selected) .archive-photos {
+  .archive-container:has([data-view="timeline"].is-selected) .archive-photos {
     padding: 50dvh var.$title-and-menu-padding-left-right;
   }
 
@@ -87,7 +86,7 @@
 
 /*** ALBUM: GALLERY ***/
 
-.archive-container:has(.view-gallery.is-selected) {
+.archive-container:has([data-view="gallery"].is-selected) {
   .archive-photos {
     position: relative;
     display: block;

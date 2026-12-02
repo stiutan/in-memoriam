@@ -1,4 +1,5 @@
 import { images } from "./images.js";
+import { decay, getNumSteps } from "./decays/decay.js";
 
 const galleryPadding = 48;
 
@@ -17,15 +18,26 @@ export function setUpPhotos() {
   );
   positionsByImage.set(centerImage, centerPosition);
 
+  const selectedRate = document.querySelector("[data-rate].is-selected");
+  const rate = selectedRate?.dataset.rate ?? "y";
+
   images.forEach((image) => {
     const photo = document.createElement("img");
     photo.alt = image.alt ?? "";
-    photo.src = image.src;
     photo.width = image.width;
     photo.height = image.height;
     photo.dataset.photoId = image.id;
     photo.loading = "lazy"; // loads only when viewable on screen
     photo.draggable = false; // prevents dragging a copy of image
+
+    if (image === centerImage) {
+      photo.style.visibility = "hidden";
+
+      const numSteps = getNumSteps(image.date, rate);
+      showDecayedPhoto(photo, image, numSteps).catch(console.error);
+    } else {
+      photo.src = image.src;
+    }
 
     const position = getGalleryImgPosition(
       image,
@@ -119,4 +131,11 @@ function getGallerySize(positionsByImage) {
   }
 
   return { width: right + galleryPadding, height: bottom + galleryPadding };
+}
+
+async function showDecayedPhoto(photo, image, numSteps) {
+  const canvas = await decay(image, numSteps);
+  photo.src = canvas.toDataURL();
+  await photo.decode(); // wait til photo is ready
+  photo.style.removeProperty("visibility");
 }

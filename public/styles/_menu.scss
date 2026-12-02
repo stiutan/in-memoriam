@@ -14,6 +14,10 @@
   .outer-container:not(:has(> .archive-container.is-active)) & {
     visibility: hidden;
   }
+
+  .archive-container:has(.archive-photos > img.is-selected) & {
+    display: none;
+  }
 }
 
 @media (orientation: portrait) {
@@ -42,7 +46,7 @@
     grid-template-rows: 0fr;
     column-gap: 4px;
     margin-inline-start: calc(
-      var.$triple-indicator-size - var.$single-indicator-size
+      var.$triple-indicator-size + var.$menu-title-gap
     );
 
     overflow: hidden;

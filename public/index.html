@@ -65,13 +65,14 @@
               view type
             </button>
             <div class="menu-option-container">
-              <button class="menu-option view-timeline" type="button">
+              <button class="menu-option" type="button" data-view="timeline">
                 timeline
               </button>
               <span class="menu-option-divider">/</span>
               <button
-                class="menu-option view-gallery is-selected"
-                type="button">
+                class="menu-option is-selected"
+                type="button"
+                data-view="gallery">
                 gallery
               </button>
             </div>
@@ -87,11 +88,18 @@
               memory loss rate
             </button>
             <div class="menu-option-container">
-              <button class="menu-option rate-day" type="button">1d</button>
+              <button class="menu-option" type="button" data-rate="s">
+                1s
+              </button>
               <span class="menu-option-divider">/</span>
-              <button class="menu-option rate-month" type="button">1m</button>
+              <button class="menu-option" type="button" data-rate="m">
+                1m
+              </button>
               <span class="menu-option-divider">/</span>
-              <button class="menu-option rate-year is-selected" type="button">
+              <button
+                class="menu-option is-selected"
+                type="button"
+                data-rate="y">
                 1y
               </button>
             </div>
@@ -107,11 +115,9 @@
               archive a photo
             </button>
             <div class="menu-option-container">
-              <button class="menu-option rate-day" type="button">upload</button>
+              <button class="menu-option" type="button">upload</button>
               <span class="menu-option-divider">/</span>
-              <button class="menu-option rate-month" type="button">
-                take photo
-              </button>
+              <button class="menu-option" type="button">take photo</button>
             </div>
           </div>
         </div>

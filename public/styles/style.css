@@ -138,6 +138,9 @@
 .outer-container:not(:has(> .archive-container.is-active)) .menu-container {
   visibility: hidden;
 }
+.archive-container:has(.archive-photos > img.is-selected) .menu-container {
+  display: none;
+}
 
 @media (orientation: portrait) {
   .menu-container {
@@ -163,7 +166,7 @@
   grid-template-rows: 0fr;
   -moz-column-gap: 4px;
        column-gap: 4px;
-  margin-inline-start: 2ch;
+  margin-inline-start: calc(3ch + 4px);
   overflow: hidden;
   visibility: hidden;
   transition: grid-template-rows 0.3s ease, visibility 0s 0.3s;
@@ -229,27 +232,26 @@
   flex: none;
   width: var(--archive-photo-width);
   height: var(--archive-photo-height);
-  transition: opacity 200ms ease;
 }
 .archive-photos:has(> img.is-selected) > img:not(.is-selected) {
-  opacity: 0.35;
+  visibility: hidden;
 }
 
 @media (orientation: landscape) {
-  .archive-container:has(.view-timeline.is-selected) .archive-content {
+  .archive-container:has([data-view=timeline].is-selected) .archive-content {
     position: absolute;
     inset: 44px 0;
     height: auto;
     display: flex;
     align-items: safe center;
   }
-  .archive-container:has(.view-timeline.is-selected) .archive-photos {
+  .archive-container:has([data-view=timeline].is-selected) .archive-photos {
     padding: 12px 50dvw;
     flex: none;
   }
 }
 @media (orientation: portrait) {
-  .archive-container:has(.view-timeline.is-selected) .archive-photos {
+  .archive-container:has([data-view=timeline].is-selected) .archive-photos {
     padding: 50dvh 16px;
   }
   .archive-photos {
@@ -259,18 +261,18 @@
   }
 }
 /*** ALBUM: GALLERY ***/
-.archive-container:has(.view-gallery.is-selected) .archive-photos {
+.archive-container:has([data-view=gallery].is-selected) .archive-photos {
   position: relative;
   display: block;
   width: max(100%, var(--gallery-width));
   height: max(100%, var(--gallery-height));
 }
-.archive-container:has(.view-gallery.is-selected) .archive-photos img {
+.archive-container:has([data-view=gallery].is-selected) .archive-photos img {
   position: absolute;
   left: var(--gallery-photo-x);
   top: var(--gallery-photo-y);
 }
-.archive-container:has(.view-gallery.is-selected) .archive-photos:not(:has(> img.is-selected)) img {
+.archive-container:has([data-view=gallery].is-selected) .archive-photos:not(:has(> img.is-selected)) img {
   translate: calc(var(--archive-photo-width) * var(--gallery-parallax-x, 0)) calc(var(--archive-photo-height) * var(--gallery-parallax-y, 0));
 }
 
@@ -367,14 +369,6 @@
 .menu .menu-title .menu-title-indicator {
   display: inline-flex;
   inline-size: 3ch;
-  margin-inline-start: calc(0px - 1ch - 4px);
-}
-
-.menu-title-select-indicator {
-  visibility: hidden;
-}
-.menu.is-open .menu-title-select-indicator, .menu-title:hover .menu-title-select-indicator, .menu-title:focus-visible .menu-title-select-indicator {
-  visibility: visible;
 }
 
 .menu-title-opened-indicator {
@@ -391,11 +385,6 @@
   display: none;
 }
 
-@media (hover: none) {
-  .archive-container.is-active .menu-title-select-indicator {
-    visibility: visible;
-  }
-}
 * {
   box-sizing: border-box;
   font-family: "Inconsolata", monospace;
@@ -424,4 +413,6 @@ body {
 
 .outer-container:has(.archive-container.is-active) > .intro-container {
   display: none;
-}/*# sourceMappingURL=style.css.map */
+}
+
+/*# sourceMappingURL=style.css.map */

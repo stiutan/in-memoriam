@@ -99,20 +99,7 @@
     .menu-title-indicator {
       display: inline-flex;
       inline-size: var.$triple-indicator-size;
-      margin-inline-start: calc(
-        0px - var.$single-indicator-size - var.$menu-title-gap
-      );
     }
-  }
-}
-
-.menu-title-select-indicator {
-  visibility: hidden;
-
-  .menu.is-open &,
-  .menu-title:hover &,
-  .menu-title:focus-visible & {
-    visibility: visible;
   }
 }
 
@@ -129,11 +116,5 @@
 
   .menu.is-open & {
     display: none;
-  }
-}
-
-@media (hover: none) {
-  .archive-container.is-active .menu-title-select-indicator {
-    visibility: visible;
   }
 }

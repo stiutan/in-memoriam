@@ -46,9 +46,7 @@ function setUpPhotoFocus(resetParallax) {
 
   content.addEventListener("wheel", clearPhotoFocus, { passive: true });
   content.addEventListener("touchmove", clearPhotoFocus, { passive: true });
-  document
-    .querySelectorAll(".title, .view-timeline, .view-gallery")
-    .forEach((button) => button.addEventListener("click", clearPhotoFocus));
+  document.querySelector(".title").addEventListener("click", clearPhotoFocus);
 
   // keep centered if content changes size
   new ResizeObserver(() => {
@@ -58,7 +56,7 @@ function setUpPhotoFocus(resetParallax) {
     }
   }).observe(content);
 
-  container.addEventListener("archiveviewchange", () => {
+  container.addEventListener("viewchange", () => {
     photos.style.transition = "none";
     resetParallax();
     clearPhotoFocus();
@@ -348,9 +346,9 @@ function isGalleryViewActive() {
 }
 
 function isTimelineViewSelected() {
-  return document.querySelector(".view-timeline.is-selected") !== null;
+  return document.querySelector('[data-view="timeline"].is-selected') !== null;
 }
 
 function isGalleryViewSelected() {
-  return document.querySelector(".view-gallery.is-selected") !== null;
+  return document.querySelector('[data-view="gallery"].is-selected') !== null;
 }

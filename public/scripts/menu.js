@@ -51,7 +51,11 @@ function setUpOptionContainers() {
 
 function toggleOptionIsSelected(options, thisOption) {
   const viewChanged =
-    thisOption.matches(".view-timeline, .view-gallery") &&
+    thisOption.matches("[data-view]") &&
+    !thisOption.classList.contains("is-selected");
+
+  const rateChanged =
+    thisOption.matches("[data-rate]") &&
     !thisOption.classList.contains("is-selected");
 
   options.forEach((option) => {
@@ -59,6 +63,10 @@ function toggleOptionIsSelected(options, thisOption) {
   });
 
   if (viewChanged) {
-    thisOption.dispatchEvent(new Event("archiveviewchange", { bubbles: true }));
+    thisOption.dispatchEvent(new Event("viewchange", { bubbles: true }));
+  }
+
+  if (rateChanged) {
+    thisOption.dispatchEvent(new Event("ratechange", { bubbles: true }));
   }
 }
