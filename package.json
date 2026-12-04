@@ -1,0 +1,26 @@
+{
+  "name": "in-memoriam",
+  "version": "1.0.0",
+  "description": "fall 2026 final project",
+  "homepage": "https://github.com/stiutan/in-memoriam#readme",
+  "bugs": {
+    "url": "https://github.com/stiutan/in-memoriam/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/stiutan/in-memoriam.git"
+  },
+  "license": "ISC",
+  "author": "",
+  "type": "commonjs",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "dependencies": {
+    "exifreader": "^4.57.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

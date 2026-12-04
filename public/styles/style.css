@@ -228,7 +228,9 @@
   overflow: auto;
   scrollbar-width: none;
   cursor: grab;
-  user-select: none;
+  -webkit-user-select: none;
+     -moz-user-select: none;
+          user-select: none;
 }
 .archive-content img {
   cursor: pointer;
@@ -506,7 +508,11 @@
   display: none;
 }
 
-.archive-container:has(> .preview-photo-container[open]:not([data-exit])) > :is(.archive-content, .menu-container, .timeline-line, .timeline-date, .focus-photo-details) {
+.archive-container:has(> .preview-photo-container[open]:not([data-exit])) > :is(.archive-content,
+.menu-container,
+.timeline-line,
+.timeline-date,
+.focus-photo-details) {
   visibility: hidden;
 }
 
@@ -514,26 +520,28 @@
   background: transparent;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .archive-container:has(> .preview-photo-container[open][data-exit]) > :is(.archive-content, .menu-container, .timeline-line, .timeline-date) {
-    animation: fade-in 180ms ease-out both;
-  }
-  .preview-photo-container[data-exit=cancel] .preview-photo-form {
-    animation: fade-out 180ms ease-in forwards;
-  }
-  .preview-photo-container[data-exit=add] {
-    animation: slide 400ms ease-in forwards;
-  }
-  .preview-photo-container[data-exit=add] :is(.preview-photo-details, .preview-photo-actions) {
-    animation: fade-out 110ms ease-in forwards;
-  }
-  .preview-photo-container[data-exit=add] .preview-photo-image {
-    animation: shrink 400ms ease-in-out forwards;
-  }
-  .preview-photo-container[data-stage=details][data-origin=camera]:not([data-exit]) :is(.preview-photo-details, .preview-photo-actions) {
-    animation: fade-in 180ms ease-out both;
-  }
+.archive-container:has(> .preview-photo-container[open][data-exit]) > :is(.archive-content, .menu-container, .timeline-line, .timeline-date) {
+  animation: fade-in 180ms ease-out both;
 }
+
+.preview-photo-container[data-exit=cancel] .preview-photo-form {
+  animation: fade-out 180ms ease-in forwards;
+}
+
+.preview-photo-container[data-exit=add] {
+  animation: slide 400ms ease-in forwards;
+}
+.preview-photo-container[data-exit=add] :is(.preview-photo-details, .preview-photo-actions) {
+  animation: fade-out 110ms ease-in forwards;
+}
+.preview-photo-container[data-exit=add] .preview-photo-image {
+  animation: shrink 400ms ease-in-out forwards;
+}
+
+.preview-photo-container[data-stage=details][data-origin=camera]:not([data-exit]) :is(.preview-photo-details, .preview-photo-actions) {
+  animation: fade-in 180ms ease-out both;
+}
+
 @keyframes fade-in {
   from {
     opacity: 0;
@@ -786,7 +794,8 @@
   display: block;
   width: 100%;
   max-height: var(--preview-photo-max-height);
-  object-fit: contain;
+  -o-object-fit: contain;
+     object-fit: contain;
 }
 .preview-photo-camera .preview-photo-camera-status {
   position: absolute;
