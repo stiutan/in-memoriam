@@ -28,7 +28,7 @@
   gap: var.$title-gap;
 
   font-weight: 600;
-  font-size: 14px;
+  font-size: var(--font-size-base);
   line-height: var.$title-line-height;
 
   .title-select-indicator {
@@ -67,6 +67,10 @@
 /*** MENU OPTION COLORS ***/
 
 .menu {
+  .menu-option.is-selected {
+    cursor: default;
+  }
+
   .menu-option-divider {
     color: var.$color-text-secondary;
   }

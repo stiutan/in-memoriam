@@ -2,6 +2,7 @@ $font-family: "Inconsolata", monospace;
 $serif-font-family: "Cactus Classical Serif", Georgia, serif;
 $sans-serif-font-family: "Hanken Grotesk", Arial, sans-serif;
 
+$color-background: #ffffff;
 $color-text-primary: #242321;
 $color-text-secondary: #89837e;
 $color-text-secondary-hover: #75716d;
@@ -10,7 +11,7 @@ $media-sm: 600px;
 $media-lg: 992px;
 $media-xl: 1600px;
 
-$gallery-padding: 48px;
+$gallery-padding: 15px;
 
 // shared variables between title and menu
 $title-and-menu-padding-top-bottom: 12px;

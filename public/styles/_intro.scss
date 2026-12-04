@@ -97,6 +97,10 @@
 }
 
 @media (width < var.$media-sm) {
+  .intro-image-container .intro-image {
+    height: 100%;
+  }
+
   .intro-text-container {
     .intro-title-placeholder,
     .intro-subtitle,

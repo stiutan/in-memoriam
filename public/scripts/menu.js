@@ -40,7 +40,7 @@ function setUpMenuReset(menus) {
 function setUpOptionContainers() {
   const optionContainers = document.querySelectorAll(".menu-option-container");
   optionContainers.forEach((optionContainer) => {
-    const options = optionContainer.querySelectorAll(".menu-option");
+    const options = optionContainer.querySelectorAll("[data-view], [data-rate]");
     options.forEach((option) => {
       option.addEventListener("click", () =>
         toggleOptionIsSelected(options, option),

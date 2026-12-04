@@ -22,12 +22,14 @@
 
   <body>
     <main class="outer-container">
+      <!-- shared title that slides from intro to archive -->
       <button class="title" type="button" disabled>
         <span class="title-select-indicator">[</span>
         in memoriam
         <span class="title-select-indicator">]</span>
       </button>
 
+      <!-- intro welcome page -->
       <section class="intro-container">
         <div class="intro-image-container">
           <img
@@ -53,6 +55,7 @@
       </section>
 
       <section class="archive-container">
+        <!-- topbar menu -->
         <div class="menu-container">
           <div class="menu">
             <button class="menu-title" type="button">
@@ -89,18 +92,14 @@
             </button>
             <div class="menu-option-container">
               <button class="menu-option" type="button" data-rate="s">
-                1s
-              </button>
-              <span class="menu-option-divider">/</span>
-              <button class="menu-option" type="button" data-rate="m">
-                1m
+                seconds (demo)
               </button>
               <span class="menu-option-divider">/</span>
               <button
                 class="menu-option is-selected"
                 type="button"
                 data-rate="y">
-                1y
+                years
               </button>
             </div>
           </div>
@@ -115,15 +114,125 @@
               archive a photo
             </button>
             <div class="menu-option-container">
-              <button class="menu-option" type="button">upload</button>
+              <button
+                class="menu-option"
+                type="button"
+                data-photo-source="upload">
+                upload
+              </button>
               <span class="menu-option-divider">/</span>
-              <button class="menu-option" type="button">take photo</button>
+              <button
+                class="menu-option"
+                type="button"
+                data-photo-source="camera">
+                take photo
+              </button>
             </div>
           </div>
         </div>
-        <div class="archive-content" role="region">
+
+        <!-- timeline/gellery -->
+        <div class="archive-content">
           <div class="archive-photos"></div>
         </div>
+
+        <!-- timeline only: date indicator -->
+        <div class="timeline-line"></div>
+        <div class="timeline-date"></div>
+
+        <!-- focus photo: selected img on gallery -->
+        <div class="focus-photo-details" hidden>
+          <p class="focus-photo-caption"></p>
+          <div class="focus-photo-metadata">
+            <p class="focus-photo-location"></p>
+            <time class="focus-photo-date"></time>
+          </div>
+        </div>
+
+        <!-- preview photo: uploaded/photo be to taken  -->
+        <input id="photo-source-upload" type="file" accept="image/*" hidden />
+        <dialog class="preview-photo-container">
+          <form class="preview-photo-form" method="dialog">
+            <div class="preview-photo-camera">
+              <video autoplay muted playsinline></video>
+              <p class="preview-photo-camera-status"></p>
+            </div>
+            <img class="preview-photo-image" alt="" />
+            <div class="preview-photo-details">
+              <textarea
+                name="caption"
+                rows="1"
+                placeholder="caption"></textarea>
+              <input
+                name="location"
+                type="text"
+                size="8"
+                placeholder="location"
+                autocomplete="off"
+                autocapitalize="off" />
+              <div class="preview-photo-date-container">
+                <div class="preview-photo-date">
+                  <input
+                    name="month"
+                    type="text"
+                    size="2"
+                    maxlength="2"
+                    inputmode="numeric"
+                    placeholder="mm"
+                    autocomplete="off" />
+                  <span>.</span>
+                  <input
+                    name="day"
+                    type="text"
+                    size="2"
+                    maxlength="2"
+                    inputmode="numeric"
+                    placeholder="dd"
+                    autocomplete="off" />
+                  <span>.</span>
+                  <input
+                    name="year"
+                    type="text"
+                    size="4"
+                    maxlength="4"
+                    inputmode="numeric"
+                    placeholder="yyyy"
+                    autocomplete="off" />
+                </div>
+                <p class="preview-photo-date-error"></p>
+              </div>
+            </div>
+            <div class="preview-photo-actions">
+              <div class="preview-photo-primary-actions">
+                <button
+                  class="preview-photo-take"
+                  type="button"
+                  disabled>
+                  take photo
+                </button>
+                <button class="preview-photo-add" type="button">
+                  add to archive
+                </button>
+              </div>
+              <div class="preview-photo-secondary-actions">
+                <button class="preview-photo-redo" type="button">
+                  redo
+                </button>
+                <button class="preview-photo-cancel" type="button">
+                  cancel
+                </button>
+              </div>
+            </div>
+          </form>
+        </dialog>
+        <dialog class="preview-photo-error">
+          <form method="dialog">
+            <button type="submit" autofocus>×</button>
+            <p>
+              This photo couldn’t be opened. Try a JPEG, PNG, or WebP image.
+            </p>
+          </form>
+        </dialog>
       </section>
     </main>
 

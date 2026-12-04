@@ -1,0 +1,51 @@
+@use "variables" as var;
+
+.archive-container:has([data-view="gallery"].is-selected) {
+  .archive-content {
+    touch-action: pinch-zoom;
+  }
+
+  .archive-photos {
+    --scaled-gallery-width: calc(
+      var(--gallery-width) * var(--archive-images-scale) + #{2 *
+        var.$gallery-padding}
+    );
+    --scaled-gallery-height: calc(
+      var(--gallery-height) * var(--archive-images-scale) + #{2 *
+        var.$gallery-padding}
+    );
+    position: relative;
+    display: block;
+    width: max(100%, var(--scaled-gallery-width));
+    height: max(100%, var(--scaled-gallery-height));
+
+    img {
+      position: absolute;
+      left: calc(
+        var(--gallery-photo-x) * var(--archive-images-scale) +
+          var.$gallery-padding + var(--scaled-gallery-width) *
+          var(--gallery-repeat-x, 0)
+      );
+      top: calc(
+        var(--gallery-photo-y) * var(--archive-images-scale) +
+          var.$gallery-padding + var(--scaled-gallery-height) *
+          var(--gallery-repeat-y, 0)
+      );
+    }
+
+    &:not(:has(> img.is-selected)) {
+      img {
+        translate: calc(
+            var(--scaled-photo-width) * var(--gallery-parallax-x, 0)
+          )
+          calc(var(--scaled-photo-height) * var(--gallery-parallax-y, 0));
+      }
+    }
+  }
+}
+
+.archive-container:not(:has([data-view="gallery"].is-selected)) {
+  .gallery-clone {
+    display: none;
+  }
+}

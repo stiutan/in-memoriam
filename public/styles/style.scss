@@ -1,8 +1,15 @@
 @use "variables" as var;
 @use "intro";
 @use "archive";
+@use "archive-timeline";
+@use "archive-gallery";
 @use "title";
 @use "title-and-menu";
+@use "photo-preview";
+
+:root {
+  --font-size-base: 14px;
+}
 
 * {
   box-sizing: border-box;
@@ -16,6 +23,7 @@ html {
 }
 
 body {
+  background-color: var.$color-background;
   color: var.$color-text-primary;
   margin: 0;
 }

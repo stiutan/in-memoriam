@@ -1,0 +1,342 @@
+@use "variables" as var;
+
+.archive-container:has(> .preview-photo-container[open]:not([data-exit])) {
+  > :is(.archive-content, .menu-container, .timeline-line, .timeline-date, .focus-photo-details) {
+    visibility: hidden;
+  }
+}
+
+.preview-photo-container[data-exit] {
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .archive-container:has(> .preview-photo-container[open][data-exit]) {
+    > :is(.archive-content, .menu-container, .timeline-line, .timeline-date) {
+      animation: fade-in 180ms ease-out both;
+    }
+  }
+
+  .preview-photo-container[data-exit="cancel"] .preview-photo-form {
+    animation: fade-out 180ms ease-in forwards;
+  }
+
+  .preview-photo-container[data-exit="add"] {
+    animation: slide 400ms ease-in forwards;
+
+    :is(.preview-photo-details, .preview-photo-actions) {
+      animation: fade-out 110ms ease-in forwards;
+    }
+
+    .preview-photo-image {
+      animation: shrink 400ms ease-in-out forwards;
+    }
+  }
+
+  .preview-photo-container[data-stage="details"][data-origin="camera"]:not([data-exit]) {
+    :is(.preview-photo-details, .preview-photo-actions) {
+      animation: fade-in 180ms ease-out both;
+    }
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes slide {
+  0%, 28% {
+    transform: translateY(0);
+  }
+
+  to {
+    transform: translateY(-50dvh);
+  }
+}
+
+@keyframes shrink {
+  86% {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(0.18);
+  }
+}
+
+.preview-photo-container {
+  --preview-photo-gutter: calc(1ch + #{var.$title-gap});
+  --preview-photo-invalid: #b42318;
+
+  width: calc(min(var(--preview-photo-max-width), var(--preview-photo-max-height) * var(--preview-photo-ratio, 1)) + 2 * var(--preview-photo-gutter));
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 32px);
+  padding: 0 var(--preview-photo-gutter);
+  border: 0;
+  background: var.$color-background;
+  color: inherit;
+  scrollbar-width: none;
+  font-size: var(--font-size-base);
+  line-height: var.$title-line-height;
+
+  &::backdrop {
+    background: transparent;
+  }
+
+  .preview-photo-form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .preview-photo-image {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  &:not([data-stage="details"]) {
+    :is(.preview-photo-image, .preview-photo-details, .preview-photo-add) {
+      display: none;
+    }
+  }
+
+  &:not([data-stage="capture"]) {
+    :is(.preview-photo-camera, .preview-photo-take) {
+      display: none;
+    }
+  }
+
+  &:not([data-stage="details"][data-origin="camera"]) .preview-photo-redo {
+    display: none;
+  }
+
+  &[data-stage="capture"] {
+    :is(.preview-photo-details, .preview-photo-add, .preview-photo-redo) {
+      display: block;
+      visibility: hidden;
+    }
+  }
+
+  :is(textarea, input) {
+    display: block;
+    field-sizing: content;
+    max-width: 100%;
+    border: 0;
+    border-bottom: 1px solid #e4e4e4;
+    border-radius: 0;
+    padding: 0 0 3px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+
+    &:focus {
+      border-bottom-color: #c9c9c9;
+      outline: none;
+    }
+
+    &[aria-invalid="true"] {
+      border-bottom-color: var(--preview-photo-invalid);
+    }
+  }
+
+  textarea {
+    width: 100%;
+    min-height: calc(1lh + 4px);
+    max-height: calc(3lh + 4px);
+    margin-bottom: 16px;
+    overflow-y: auto;
+    resize: none;
+  }
+
+  [name="location"] {
+    min-width: min(100%, calc(10ch + 2px));
+  }
+}
+
+.preview-photo-date-container {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  margin-top: 4px;
+}
+
+.preview-photo-date {
+  display: flex;
+  align-items: baseline;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  input {
+    flex: none;
+    width: calc(2ch + 2px);
+    text-align: left;
+  }
+
+  [name="year"] {
+    width: calc(4ch + 2px);
+  }
+}
+
+.preview-photo-date-error {
+  flex: 1 1 8ch;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: var.$menu-font-size;
+
+  &:empty {
+    flex-basis: 0;
+  }
+
+  .preview-photo-details:has([aria-invalid="true"]) & {
+    color: var(--preview-photo-invalid);
+  }
+}
+
+.preview-photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px calc(2 * var(--preview-photo-gutter));
+  margin-top: 12px;
+}
+
+.preview-photo-primary-actions {
+  display: grid;
+
+  > button {
+    grid-area: 1 / 1;
+    justify-self: start;
+  }
+}
+
+.preview-photo-add,
+.preview-photo-take,
+.preview-photo-redo,
+.preview-photo-cancel {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  text-align: start;
+  text-transform: uppercase;
+  cursor: pointer;
+
+  &::before,
+  &::after {
+    position: absolute;
+    visibility: hidden;
+  }
+
+  &::before {
+    content: "[";
+    inset-inline-end: calc(100% + #{var.$title-gap});
+  }
+
+  &::after {
+    content: "]";
+    inset-inline-start: calc(100% + #{var.$title-gap});
+  }
+
+  &:is(:hover, :focus-visible)::before,
+  &:is(:hover, :focus-visible)::after {
+    visibility: visible;
+  }
+}
+
+.preview-photo-secondary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px calc(2 * var(--preview-photo-gutter));
+  margin-inline-start: auto;
+}
+
+.preview-photo-error {
+  width: min(360px, calc(100vw - 32px));
+  padding: 16px;
+  border: 1px solid #e4e4e4;
+  background: var.$color-background;
+  color: inherit;
+  font-size: var(--font-size-base);
+
+  form {
+    position: relative;
+    padding-inline-end: 24px;
+  }
+
+  button {
+    position: absolute;
+    top: 0;
+    right: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.preview-photo-camera {
+  position: relative;
+
+  &:not([data-ready]) {
+    aspect-ratio: var(--preview-photo-ratio, 1);
+    background: #efefef;
+
+    video {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+    }
+  }
+
+  video {
+    display: block;
+    width: 100%;
+    max-height: var(--preview-photo-max-height);
+    object-fit: contain;
+  }
+
+  .preview-photo-camera-status {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    padding: 16px;
+    margin: 0;
+    text-align: center;
+    pointer-events: none;
+  }
+}
+
+.preview-photo-take:disabled {
+  color: var.$color-text-secondary;
+  cursor: default;
+
+  &::before,
+  &::after {
+    visibility: hidden;
+  }
+}
+

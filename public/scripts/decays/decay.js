@@ -2,13 +2,24 @@ import { blur } from "./blur.js";
 import { expose } from "./overexposure.js";
 import { compress } from "./compression.js";
 export { getNumSteps } from "./decay-clock.js";
+import { MAX_DECAY_STEPS } from "./constants.js";
 
-const effects = { blur, expose, compress };
+function addCurve(progress, first, last) {
+  return first + (last - first) * progress ** 2;
+}
+
+const effects = {
+  // c = canvas; p = progress
+  blur: (c, p) => blur(c, 3 * addCurve(p, 0.35, 6)),
+  expose: (c, p) => expose(c, 0.3 * addCurve(p, 0.35, 2)),
+  compress: (c, p) => compress(c, 0.65 * addCurve(p, 0.25, 2.1)),
+};
 
 export async function addEffects(canvas, photoId, numSteps) {
   const steps = decayStepsForPhotoId(photoId, numSteps);
-  for (const step of steps) {
-    await effects[step](canvas);
+  for (const [i, effectName] of steps.entries()) {
+    const progress = i / (MAX_DECAY_STEPS - 1);
+    await effects[effectName](canvas, progress);
   }
 }
 

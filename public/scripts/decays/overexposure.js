@@ -65,12 +65,19 @@ function overexposePixels(src, table) {
 }
 
 const exposureStopsPerStep = 0.3;
-const exposureTable = buildExposureTable(exposureStopsPerStep);
+const exposureTables = new Map();
 
-export function expose(canvas) {
+export function expose(canvas, stops = exposureStopsPerStep) {
+  let table = exposureTables.get(stops);
+
+  if (!table) {
+    table = buildExposureTable(stops);
+    exposureTables.set(stops, table);
+  }
+
   const ctx = canvas.getContext("2d");
   const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
 
-  pixels.data.set(overexposePixels(pixels.data, exposureTable));
+  pixels.data.set(overexposePixels(pixels.data, table));
   ctx.putImageData(pixels, 0, 0);
 }

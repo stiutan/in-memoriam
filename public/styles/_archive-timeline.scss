@@ -1,0 +1,95 @@
+@use "variables" as var;
+
+.archive-container:has([data-view="timeline"].is-selected) {
+  isolation: isolate;
+
+  .archive-photos {
+    display: flex;
+    align-items: flex-start;
+    gap: 4px;
+    width: max-content;
+  }
+
+  .timeline-line {
+    position: absolute;
+    display: block;
+    background: #222222;
+    pointer-events: none;
+    height: auto;
+    width: auto;
+    z-index: -1;
+  }
+
+  .timeline-date {
+    position: absolute;
+    width: max-content;
+    font-size: var(--font-size-base);
+    line-height: var.$title-line-height;
+    text-transform: uppercase;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  @media (orientation: landscape) {
+    $menu-height: var.$title-and-menu-padding-top-bottom + 2 *
+      var.$title-line-height;
+
+    .archive-content {
+      position: absolute;
+      inset: $menu-height 0;
+      height: auto;
+      display: flex;
+      align-items: safe center;
+    }
+
+    .archive-photos {
+      padding: var.$title-and-menu-padding-top-bottom 50dvw;
+      flex: none;
+    }
+
+    .timeline-line {
+      inset: 0 auto 0 var(--timeline-line-position, 50%);
+      width: 1px;
+    }
+
+    .timeline-date {
+      top: calc(var(--timeline-row-top, 50%) - 4px);
+      left: var(--timeline-date-left, 0px);
+      translate: 0 -100%;
+    }
+  }
+
+  @media (orientation: portrait) {
+    .archive-photos {
+      padding: 50dvh var.$title-and-menu-padding-left-right;
+      flex-direction: column;
+      align-items: center;
+      width: 100%;
+    }
+
+    .timeline-line {
+      inset: var(--timeline-line-position, 50%) 0 auto;
+      height: 1px;
+    }
+
+    .timeline-date {
+      top: var(--timeline-line-position, 50%);
+      right: var.$title-and-menu-padding-left-right;
+      translate: 0 -50%;
+    }
+  }
+}
+
+.archive-container:not(:has([data-view="timeline"].is-selected)) {
+  .timeline-line,
+  .timeline-date {
+    display: none;
+  }
+}
+
+.archive-container:has(.archive-photos > img.is-selected) {
+  > .timeline-line,
+  > .timeline-date {
+    visibility: hidden;
+  }
+}

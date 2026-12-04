@@ -1,4 +1,5 @@
 import { setUpArchiveNewView } from "./archive.js";
+import { isMousePointer } from "./helpers.js";
 
 export function setUpIntro() {
   // always scroll to top on reload
@@ -10,16 +11,68 @@ export function setUpIntro() {
 }
 
 function setUpIntroImages() {
-  const images = document.querySelectorAll(".intro-image");
+  const imageFrame = document.querySelector(".intro-image-container");
+  const images = imageFrame.querySelectorAll(".intro-image");
+  const desktop = window.matchMedia("(min-width: 992px)");
 
   let current = Math.floor(Math.random() * images.length);
-  let stackDepth = 0;
+  let stackDepth = 1;
 
-  if (current > 0) {
-    // if randomized first image is not image-1, then update
-    images[0].classList.remove("is-stacked", "is-visible");
-    images[current].classList.add("is-stacked", "is-visible");
+  images.forEach((image, index) => {
+    image.classList.add("is-stacked");
+    image.classList.toggle("is-visible", index === current);
+  });
+  images[current].style.zIndex = stackDepth;
+
+  function updateImageMotion() {
+    const scrollDistance = Math.min(window.innerHeight * 0.4, 280);
+    const progress = Math.max(0, Math.min(window.scrollY / scrollDistance, 1));
+
+    if (!desktop.matches) {
+      const frameHeight = imageFrame.clientHeight;
+      const { paddingTop } = getComputedStyle(imageFrame.parentElement);
+      const frameTop = imageFrame.getBoundingClientRect().top;
+      const followOffset = Math.max(
+        0,
+        Number.parseFloat(paddingTop) - frameTop,
+      );
+      const zoom = 1 + 0.25 * progress;
+
+      images.forEach((image) => {
+        const roomBelow = Math.max(0, frameHeight - image.offsetHeight * zoom);
+        const y = Math.min(followOffset, roomBelow);
+        image.style.scale = progress > 0 ? zoom : "";
+        image.style.translate = y > 0 ? `0 ${y}px` : "";
+      });
+      return;
+    }
+
+    images.forEach((image, index) => {
+      if (progress === 0) {
+        image.style.translate = "";
+        return;
+      }
+
+      const angle = (index / images.length) * Math.PI * 2;
+      const x = Math.cos(angle) * 224 * progress;
+      const y = Math.sin(angle) * 116 * progress;
+      image.style.translate = `${x}px ${y}px`;
+    });
   }
+
+  function updateImageLayout() {
+    imageFrame.style.overflow = desktop.matches ? "" : "clip";
+    images.forEach((image) => {
+      image.style.scale = "";
+      image.style.transformOrigin = desktop.matches ? "" : "top center";
+    });
+    updateImageMotion();
+  }
+
+  updateImageLayout();
+  window.addEventListener("scroll", updateImageMotion, { passive: true });
+  window.addEventListener("resize", updateImageMotion);
+  desktop.addEventListener("change", updateImageLayout);
 
   setInterval(() => {
     images[current].classList.remove("is-visible");
@@ -29,7 +82,7 @@ function setUpIntroImages() {
 
     const image = images[current];
     image.style.zIndex = stackDepth;
-    image.classList.add("is-stacked", "is-visible");
+    image.classList.add("is-visible");
   }, 5000);
 }
 
@@ -37,12 +90,52 @@ function setUpIntroAutoExit() {
   const title = document.querySelector(".title");
   const archive = document.querySelector(".archive-container");
   const page = archive.parentElement;
+  const intro = page.querySelector(".intro-container");
   let prevY = window.scrollY;
+  let drag = null;
+
+  const getExitThreshold = () =>
+    Math.min(Math.ceil(window.innerHeight / 4), 180);
+
+  intro.style.cursor = "grab";
+  intro.addEventListener("pointerdown", (event) => {
+    if (!isMousePointer(event) || event.button !== 0) return;
+    if (
+      window.scrollY >= getExitThreshold() ||
+      page.classList.contains("is-exiting-archive")
+    )
+      return;
+
+    event.preventDefault();
+    intro.setPointerCapture(event.pointerId);
+    intro.style.cursor = "grabbing";
+    drag = {
+      pointerId: event.pointerId,
+      startY: event.clientY,
+      startScrollY: window.scrollY,
+    };
+  });
+
+  intro.addEventListener("pointermove", (event) => {
+    if (drag?.pointerId !== event.pointerId) return;
+
+    const distance = drag.startY - event.clientY;
+    const top = Math.max(
+      0,
+      Math.min(drag.startScrollY + distance, getExitThreshold()),
+    );
+    window.scrollTo({ top, behavior: "instant" });
+  });
+
+  intro.addEventListener("lostpointercapture", () => {
+    drag = null;
+    intro.style.cursor = "grab";
+  });
 
   // when user scrolls through 1/4 of intro, we auto scroll to digitla archive
   window.addEventListener("scroll", () => {
     const y = window.scrollY;
-    const threshold = Math.min(window.innerHeight / 4, 180);
+    const threshold = getExitThreshold();
     const hasReachedThreshold = prevY < threshold && y >= threshold;
     prevY = y;
 
@@ -59,6 +152,7 @@ function setUpIntroAutoExit() {
       title.disabled = false;
       setUpArchiveNewView();
     } else if (hasReachedThreshold) {
+      drag = null;
       archive.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   });
