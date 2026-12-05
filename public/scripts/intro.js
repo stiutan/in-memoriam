@@ -1,5 +1,7 @@
 import { setUpArchiveNewView } from "./archive.js";
 import { isMousePointer } from "./helpers.js";
+import { scrambleWord } from "./decays/caption.js";
+import { animateScramble } from "./vendor/text-scramble.js";
 
 export function setUpIntro() {
   // always scroll to top on reload
@@ -7,7 +9,42 @@ export function setUpIntro() {
   window.scrollTo({ top: 0, behavior: "instant" });
 
   setUpIntroImages();
+  setUpIntroScramble();
   setUpIntroAutoExit();
+}
+
+// scramble the intro word briefly and restore it before the next cycle
+function setUpIntroScramble() {
+  const word = document.querySelector(".intro-decaying");
+  const archive = document.querySelector(".archive-container");
+  const original = word.textContent;
+  let animation;
+  let holdTimer;
+
+  setInterval(() => {
+    if (animation || archive.classList.contains("is-active")) return;
+
+    animation = animateScramble(word, scrambleWord(original, Math.random));
+    animation.then(() => {
+      if (!animation || archive.classList.contains("is-active")) return;
+
+      holdTimer = setTimeout(() => {
+        animation = animateScramble(word, original);
+        animation.then(() => {
+          animation = undefined;
+        });
+      }, 600);
+    });
+  }, 4000);
+
+  new MutationObserver(() => {
+    if (!archive.classList.contains("is-active")) return;
+
+    clearTimeout(holdTimer);
+    animation?.kill();
+    animation = undefined;
+    word.textContent = original;
+  }).observe(archive, { attributes: true, attributeFilter: ["class"] });
 }
 
 function setUpIntroImages() {

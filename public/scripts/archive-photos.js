@@ -1,4 +1,5 @@
 import { decay, getNumSteps } from "./decays/decay.js";
+import { getNextStepDelay } from "./decays/decay-clock.js";
 
 export async function loadFocusedPhotoSource(thumbnailSrc) {
   const url = new URL(thumbnailSrc);
@@ -76,10 +77,8 @@ export function setUpPhotos(archivePhotos) {
   // create and register a photo and its gallery clones
   function addPhotoElements(archivePhoto, before = null) {
     // place images randomly around the center
-    const {
-      width: photoWidth,
-      height: photoHeight,
-    } = positionsByPhoto.get(archivePhoto);
+    const { width: photoWidth, height: photoHeight } =
+      positionsByPhoto.get(archivePhoto);
     const photo = getImageElement(archivePhoto);
     const data = {
       archivePhoto,
@@ -225,12 +224,14 @@ function setUpPhotoDecay(archive) {
   let stepsById = null;
   let latestStepRequest = 0;
   let decayTimer;
+  const isLocal = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+  let debugStartedAt;
 
   const photosToData = new Map();
   const visiblePhotos = new Set();
 
   // check if steps have increased based on time, update images as needed
-  const updatePhoto = (photo) => {
+  const updatePhoto = (photo, isLive = false) => {
     const data = photosToData.get(photo);
 
     if (stepsById === null) {
@@ -249,7 +250,7 @@ function setUpPhotoDecay(archive) {
         delete element.dataset.renderFailed;
       }
 
-      decayPhoto(data, numSteps, controller.signal)
+      decayPhoto(data, numSteps, controller.signal, isLive)
         .catch((error) => {
           if (!controller.signal.aborted) {
             for (const element of data.elements) {
@@ -297,37 +298,54 @@ function setUpPhotoDecay(archive) {
     }
   });
 
+  // replay decay from step zero when seconds is selected locally
+  function getDebugDecaySnapshot() {
+    const now = Date.now();
+    const step = getNumSteps(debugStartedAt, rate, now);
+    const stepsById = new Map();
+    for (const { archivePhoto } of photosToData.values()) {
+      stepsById.set(archivePhoto.id, step);
+    }
+    return {
+      stepsById,
+      nextStepInMs: getNextStepDelay(debugStartedAt, rate, step, now),
+    };
+  }
+
   // listen for rate selection changes, update photos when changed
-  async function refreshDecaySteps() {
+  async function refreshDecaySteps(isLive = false) {
     // cancel old sched when rate changes
     clearTimeout(decayTimer);
 
     const requestId = ++latestStepRequest;
     stepsById = null;
 
-    const snapshot = await fetchDecaySteps(rate).catch(() => ({
-      stepsById: new Map(),
-      nextStepInMs: null,
-    }));
+    const snapshot = debugStartedAt === undefined
+      ? await fetchDecaySteps(rate).catch(() => ({
+          stepsById: new Map(),
+          nextStepInMs: null,
+        }))
+      : getDebugDecaySnapshot();
 
     if (requestId !== latestStepRequest) return; // in case rate was toggled quickly
 
     stepsById = snapshot.stepsById;
-    visiblePhotos.forEach(updatePhoto);
+    visiblePhotos.forEach((photo) => updatePhoto(photo, isLive));
 
     if (snapshot.nextStepInMs !== null) {
       // browser timers can only wait about 24.9 days at once
       const maxTimeoutMs = 2 ** 31 - 1;
       const delay = Math.min(snapshot.nextStepInMs, maxTimeoutMs);
-      decayTimer = setTimeout(refreshDecaySteps, delay);
+      decayTimer = setTimeout(() => refreshDecaySteps(true), delay);
     }
   }
 
   archive.addEventListener("ratechange", (event) => {
     rate = event.target.dataset.rate;
+    debugStartedAt = isLocal && rate === "s" ? Date.now() : undefined;
     refreshDecaySteps();
   });
-  archive.addEventListener("photocatalogchange", refreshDecaySteps);
+  archive.addEventListener("photocatalogchange", () => refreshDecaySteps());
 
   refreshDecaySteps();
 
@@ -355,7 +373,7 @@ function getGalleryPosition(positionsByPhoto) {
   };
 }
 
-async function decayPhoto(data, numSteps, signal) {
+async function decayPhoto(data, numSteps, signal, isLive) {
   const decayedImage = new Image();
   const photoId = encodeURIComponent(data.archivePhoto.id);
   decayedImage.src = `./photos/${photoId}/decayedPhoto?step=${numSteps}`;
@@ -389,7 +407,14 @@ async function decayPhoto(data, numSteps, signal) {
           photo === focusedPhoto && photo.classList.contains("is-selected")
             ? nextFocusSrc
             : undefined;
-        return crossfadePhoto(photo, decayedImage.src, signal, focusSrc);
+        return crossfadePhoto(
+          photo,
+          decayedImage.src,
+          numSteps,
+          signal,
+          focusSrc,
+          isLive,
+        );
       }),
     );
     return;
@@ -399,13 +424,20 @@ async function decayPhoto(data, numSteps, signal) {
 
   // if a photo fades in, fade in all clones
   for (const element of data.elements) {
-    setDisplayedPhotoSource(element, decayedImage.src);
+    setDisplayedPhotoSource(element, decayedImage.src, numSteps);
     element.style.removeProperty("visibility");
     fadeInPhoto(element, delay);
   }
 }
 
-async function crossfadePhoto(photo, thumbnailSrc, signal, focusSrc) {
+async function crossfadePhoto(
+  photo,
+  thumbnailSrc,
+  numSteps,
+  signal,
+  focusSrc,
+  isLive,
+) {
   const layer = document.createElement("span");
   layer.className = "photo-crossfade";
   layer.classList.toggle(
@@ -423,10 +455,17 @@ async function crossfadePhoto(photo, thumbnailSrc, signal, focusSrc) {
   const cancel = () => animation.cancel();
   signal.addEventListener("abort", cancel, { once: true });
 
+  if (isLive && photo.classList.contains("is-selected")) {
+    photo.dispatchEvent(new CustomEvent("photocrossfadestart", {
+      bubbles: true,
+      detail: { step: numSteps, signal },
+    }));
+  }
+
   try {
     await animation.finished;
     if (!signal.aborted) {
-      setDisplayedPhotoSource(photo, thumbnailSrc, focusSrc);
+      setDisplayedPhotoSource(photo, thumbnailSrc, numSteps, focusSrc);
     }
   } catch (error) {
     if (!signal.aborted) throw error;
@@ -436,16 +475,18 @@ async function crossfadePhoto(photo, thumbnailSrc, signal, focusSrc) {
   }
 }
 
-function setDisplayedPhotoSource(photo, thumbnailSrc, focusSrc) {
+// record the step when the rendered image is shown
+function setDisplayedPhotoSource(photo, thumbnailSrc, numSteps, focusSrc) {
   const isFocused = photo.classList.contains("is-selected");
   photo.src = thumbnailSrc;
+  photo.dataset.decayStep = String(numSteps);
   if (isFocused && focusSrc) {
     photo.srcset = focusSrc;
   } else {
     photo.removeAttribute("srcset");
-    if (isFocused) {
-      photo.dispatchEvent(new Event("photosourcechange", { bubbles: true }));
-    }
+  }
+  if (isFocused) {
+    photo.dispatchEvent(new Event("photosourcechange", { bubbles: true }));
   }
 }
 

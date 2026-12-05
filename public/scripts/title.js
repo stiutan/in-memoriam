@@ -4,11 +4,11 @@ export function setUpTitle() {
 
   const intro = document.querySelector(".intro-container");
 
-  setUpIntroTitle(titleParent, intro);
+  setUpIntroTitle(title, titleParent, intro);
   scrollToIntroOnClickListener(title, titleParent, intro);
 }
 
-function setUpIntroTitle(titleParent, intro) {
+function setUpIntroTitle(title, titleParent, intro) {
   const introTitle = intro.querySelector(".intro-title-placeholder");
 
   const setTitleOffset = () => {
@@ -19,12 +19,13 @@ function setUpIntroTitle(titleParent, intro) {
       titleParent.getBoundingClientRect().top;
 
     titleParent.style.setProperty("--intro-title-offset", `${offset}px`);
+    title.style.removeProperty("visibility");
   };
 
   setTitleOffset();
   window.addEventListener("resize", setTitleOffset);
   document.fonts.ready.then(setTitleOffset);
-  new ResizeObserver(setTitleOffset).observe(introTitle);
+  new ResizeObserver(setTitleOffset).observe(introTitle.parentElement);
 }
 
 // when title is selected, bring back to intro view

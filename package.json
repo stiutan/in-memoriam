@@ -21,8 +21,10 @@
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1185.0",
     "@napi-rs/canvas": "^1.2.1",
+    "compromise": "^14.21.0",
     "exifreader": "^4.57.0",
     "express": "^5.3.0",
+    "gsap": "^3.15.1",
     "multer": "^2.5.0",
     "pg": "^8.23.1"
   },

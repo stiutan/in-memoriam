@@ -8,6 +8,7 @@ const skipIntro = false;
 
 if (skipIntro) {
   document.querySelector(".archive-container").classList.add("is-active");
+  document.querySelector(".title").style.removeProperty("visibility");
 } else {
   setUpTitle();
   setUpIntro();

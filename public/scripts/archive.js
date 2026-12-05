@@ -4,10 +4,10 @@ import { setUpTimelineLine } from "./archive-timeline.js";
 import { setUpArchiveScrolling } from "./archive-scrolling.js";
 import { loadArchivePhotos, withPhotoTimestamp } from "./images.js";
 import { getFocusedPhotoBounds } from "./helpers.js";
+import { createCaptionDecay, renderDecayedCaption } from "./decays/caption.js";
 
-const archivePhotos = await loadArchivePhotos();
-
-export function setUpArchive() {
+export async function setUpArchive() {
+  const archivePhotos = await loadArchivePhotos();
   const addArchivePhoto = setUpPhotos(archivePhotos);
   document.addEventListener("photoadded", (event) => {
     addArchivePhoto(withPhotoTimestamp(event.detail));
@@ -32,9 +32,20 @@ export function setUpArchive() {
 function setUpPhotoFocus(archivePhotos, resetParallax) {
   const photos = document.querySelector(".archive-photos");
   const details = document.querySelector(".focus-photo-details");
+  let focusedCaption;
   let focusRequestId = 0;
 
+  // stop any word animations before replacing the caption
+  function stopCaptionAnimations(current) {
+    if (!current) return;
+
+    for (const animation of current.animations) animation.kill();
+    current.animations = [];
+  }
+
   const deselectPhoto = () => {
+    stopCaptionAnimations(focusedCaption);
+    focusedCaption = null;
     const photo = selectedPhotoOrNull();
     if (!photo) return;
 
@@ -60,12 +71,28 @@ function setUpPhotoFocus(archivePhotos, resetParallax) {
       ({ id }) => id === photo.dataset.photoId,
     );
 
-    caption.textContent = (archivePhoto?.caption ?? "")
+    const originalCaption = (archivePhoto?.caption ?? "")
       .trim()
       .split(/\r?\n/)
       .filter((line) => line.trim() !== "")
       .join("\n");
+    if (
+      focusedCaption?.photo !== photo ||
+      focusedCaption.original !== originalCaption
+    ) {
+      stopCaptionAnimations(focusedCaption);
+      caption.textContent = originalCaption;
+      focusedCaption = {
+        photo,
+        original: originalCaption,
+        plan: null,
+        step: null,
+        animations: [],
+      };
+    }
+
     location.textContent = archivePhoto?.location?.trim() ?? "";
+
     const [year, month, day] = (archivePhoto?.date ?? "").split("-");
     date.textContent = [month, day, year].filter(Boolean).join(".");
     date.dateTime = archivePhoto?.date ?? "";
@@ -81,13 +108,14 @@ function setUpPhotoFocus(archivePhotos, resetParallax) {
   async function showFocusedPhoto(photo) {
     const requestId = ++focusRequestId;
     prepareFocusedPhotoDetails(photo);
+    const captionUpdate = updateFocusedCaption(photo);
     focusPhoto(photo);
     upgradeFocusedPhoto(photo);
 
     const transition = photos
       .getAnimations()
       .find((animation) => animation.transitionProperty === "transform");
-    if (transition) await Promise.allSettled([transition.finished]);
+    await Promise.allSettled([captionUpdate, transition?.finished]);
     if (requestId === focusRequestId && selectedPhotoOrNull() === photo) {
       details.classList.add("is-visible");
     }
@@ -109,9 +137,88 @@ function setUpPhotoFocus(archivePhotos, resetParallax) {
     }
   }
 
+  // show the current caption or begin scrambling into an incoming step
+  async function updateFocusedCaption(photo, crossfade) {
+    const current = focusedCaption;
+    if (current?.photo !== photo || !current.original) return;
+    if (current.crossfade !== crossfade) return;
+
+    const caption = details.querySelector(".focus-photo-caption");
+    const photoId = photo.dataset.photoId;
+    const step = crossfade?.step ?? Number(photo.dataset.decayStep ?? 0);
+    if (step === current.step) return;
+
+    current.plan ??= createCaptionDecay(current.original, photoId);
+    if (step === 0) {
+      // load the noun list ahead of the first live crossfade
+      current.plan.catch(() => {});
+      stopCaptionAnimations(current);
+      caption.textContent = current.original;
+      current.step = 0;
+      return;
+    }
+
+    try {
+      const getChangedNouns = await current.plan;
+
+      if (focusedCaption !== current || selectedPhotoOrNull() !== photo) return;
+      if (current.crossfade !== crossfade || crossfade?.signal.aborted) return;
+
+      const latestStep = crossfade?.step ?? Number(photo.dataset.decayStep ?? 0);
+      if (step !== latestStep || step === current.step) return;
+
+      const changes = getChangedNouns(step);
+      const previousStep = current.step;
+      const previousChanges = previousStep === null ? [] : getChangedNouns(previousStep);
+      current.step = step;
+
+      // a step with the same nouns can keep the current text and animation
+      if (changes.length === previousChanges.length) return;
+
+      const animateStarts = new Set();
+      if (crossfade && previousStep !== null && step > previousStep) {
+        const previousStarts = new Set(previousChanges.map(({ start }) => start));
+        for (const { start } of changes) {
+          if (!previousStarts.has(start)) animateStarts.add(start);
+        }
+      }
+
+      stopCaptionAnimations(current);
+      current.animations = renderDecayedCaption(
+        caption,
+        current.original,
+        changes,
+        photoId,
+        animateStarts,
+      );
+    } catch {
+      // silently ignore error - keep the original caption if the noun tagger cannot load
+    }
+  }
+
+  photos.addEventListener("photocrossfadestart", (event) => {
+    const current = focusedCaption;
+    const photo = event.target;
+    if (current?.photo !== photo) return;
+
+    const crossfade = event.detail;
+    current.crossfade = crossfade;
+    crossfade.signal.addEventListener("abort", () => {
+      if (focusedCaption !== current || current.crossfade !== crossfade) return;
+
+      current.crossfade = undefined;
+      updateFocusedCaption(photo);
+    }, { once: true });
+    updateFocusedCaption(photo, crossfade);
+  });
+
   photos.addEventListener("photosourcechange", (event) => {
     const photo = selectedPhotoOrNull();
     if (photo && event.target === photo) {
+      if (focusedCaption?.photo === photo) {
+        focusedCaption.crossfade = undefined;
+        updateFocusedCaption(photo);
+      }
       upgradeFocusedPhoto(photo);
     }
   });

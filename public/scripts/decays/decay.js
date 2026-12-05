@@ -75,10 +75,15 @@ function createSeededRandom(seed) {
   };
 }
 
+// start a repeatable random sequence from an id
+export function createPhotoRandom(id) {
+  return createSeededRandom(seedFromPhotoId(id));
+}
+
 function decayStepsForPhotoId(id, numSteps) {
   const effectNames = Object.keys(effects);
   const steps = [];
-  let random = createSeededRandom(seedFromPhotoId(id));
+  const random = createPhotoRandom(id);
 
   for (let i = 0; i < numSteps; i++) {
     const index = Math.floor(random() * effectNames.length);
