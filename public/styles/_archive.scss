@@ -45,10 +45,11 @@
 }
 
 .archive-photos {
+  position: relative;
   transform-origin: top left;
   transition: transform 320ms ease;
 
-  img {
+  :is(img, .photo-crossfade) {
     --scaled-photo-width: calc(
       var(--archive-photo-width) * var(--archive-images-scale)
     );
@@ -61,7 +62,16 @@
     height: var(--scaled-photo-height);
   }
 
-  &:has(> img.is-selected) > img:not(.is-selected) {
+  .photo-crossfade {
+    position: absolute;
+    left: var(--crossfade-left);
+    top: var(--crossfade-top);
+    background-size: 100% 100%;
+    pointer-events: none;
+  }
+
+  &:has(> img.is-selected) > img:not(.is-selected),
+  &:has(> img.is-selected) > img:not(.is-selected) + .photo-crossfade {
     visibility: hidden;
   }
 }

@@ -2,7 +2,8 @@ import { blur } from "./blur.js";
 import { expose } from "./overexposure.js";
 import { compress } from "./compression.js";
 export { getNumSteps } from "./decay-clock.js";
-import { MAX_DECAY_STEPS } from "./constants.js";
+import { MAX_DECAY_STEPS, MAX_PHOTO_EDGE } from "./constants.js";
+import { fitWithinMaxEdge } from "../helpers.js";
 
 function addCurve(progress, first, last) {
   return first + (last - first) * progress ** 2;
@@ -12,30 +13,34 @@ const effects = {
   // c = canvas; p = progress
   blur: (c, p) => blur(c, 3 * addCurve(p, 0.35, 6)),
   expose: (c, p) => expose(c, 0.3 * addCurve(p, 0.35, 2)),
-  compress: (c, p) => compress(c, 0.65 * addCurve(p, 0.25, 2.1)),
+  compress: (c, p, compressCanvas) =>
+    compressCanvas(c, 0.65 * addCurve(p, 0.25, 2.1)),
 };
 
-export async function addEffects(canvas, photoId, numSteps) {
+export async function addEffects(
+  canvas,
+  photoId,
+  numSteps,
+  compressCanvas = compress,
+) {
   const steps = decayStepsForPhotoId(photoId, numSteps);
   for (const [i, effectName] of steps.entries()) {
     const progress = i / (MAX_DECAY_STEPS - 1);
-    await effects[effectName](canvas, progress);
+    await effects[effectName](canvas, progress, compressCanvas);
   }
 }
 
-export async function decay(image, numSteps, maxEdge = 480) {
+export async function decay(image, numSteps, maxEdge = MAX_PHOTO_EDGE) {
   const base = new Image();
   base.src = image.src;
 
   await base.decode(); // wait until base image's pixels are ready to draw
 
-  const { naturalWidth, naturalHeight } = base; // image src's size
-  const longEdge = Math.max(naturalWidth, naturalHeight);
-  const scale = Math.min(1, maxEdge / longEdge);
+  const { width, height } = fitWithinMaxEdge(base.naturalWidth, base.naturalHeight, maxEdge);
 
   const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(naturalWidth * scale));
-  canvas.height = Math.max(1, Math.round(naturalHeight * scale));
+  canvas.width = width;
+  canvas.height = height;
 
   const ctx = canvas.getContext("2d");
   ctx.drawImage(base, 0, 0, canvas.width, canvas.height);

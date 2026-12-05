@@ -19,7 +19,7 @@
     width: max(100%, var(--scaled-gallery-width));
     height: max(100%, var(--scaled-gallery-height));
 
-    img {
+    :is(img, .photo-crossfade) {
       position: absolute;
       left: calc(
         var(--gallery-photo-x) * var(--archive-images-scale) +
@@ -34,7 +34,7 @@
     }
 
     &:not(:has(> img.is-selected)) {
-      img {
+      :is(img, .photo-crossfade) {
         translate: calc(
             var(--scaled-photo-width) * var(--gallery-parallax-x, 0)
           )

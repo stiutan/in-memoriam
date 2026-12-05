@@ -1,12 +1,13 @@
 import { isMousePointer } from "./helpers.js";
-import { images } from "./images.js";
 
-export function setUpTimelineLine() {
+export function setUpTimelineLine(archivePhotos) {
   const archive = document.querySelector(".archive-container");
   const content = archive.querySelector(".archive-content");
   const line = archive.querySelector(".timeline-line");
   const date = archive.querySelector(".timeline-date");
-  const datesById = new Map(images.map(({ id, timestamp }) => [id, timestamp]));
+  const datesById = new Map(
+    archivePhotos.map(({ id, timestamp }) => [id, timestamp]),
+  );
   const dateFormat = new Intl.DateTimeFormat("en", {
     month: "short",
     year: "numeric",
@@ -14,15 +15,20 @@ export function setUpTimelineLine() {
   });
   const landscape = window.matchMedia("(orientation: landscape)");
 
-  const photos = content.querySelectorAll(
-    ".archive-photos > img:not(.gallery-clone)",
-  );
-  setUpTimelineEntryFade(archive, content, photos, [line, date]);
+  // read the current timeline photos without gallery clones
+  function getTimelinePhotos() {
+    return content.querySelectorAll(
+      ".archive-photos > img:not(.gallery-clone)",
+    );
+  }
+
+  setUpTimelineEntryFade(archive, content, getTimelinePhotos, [line, date]);
 
   let pointer = null;
 
   function updateLine() {
     delete line.dataset.photoId;
+    const photos = getTimelinePhotos();
     if (!photos.length || !line.getClientRects().length) return;
 
     const isLandscape = landscape.matches;
@@ -51,7 +57,10 @@ export function setUpTimelineLine() {
         const photoId = photo.dataset.photoId;
         line.dataset.photoId = photoId;
 
-        const captureDate = datesById.get(photoId);
+        const captureDate = archivePhotos.find(
+          ({ id }) => id === photoId,
+        )?.timestamp;
+
         if (Number.isFinite(captureDate)) {
           const label = dateFormat.format(captureDate);
           if (date.textContent !== label) {
@@ -117,9 +126,10 @@ export function setUpTimelineLine() {
   content.addEventListener("pointerleave", centerLine);
   landscape.addEventListener("change", centerLine);
   archive.addEventListener("viewready", centerLine);
+  archive.addEventListener("photocatalogchange", updateLine);
 }
 
-function setUpTimelineEntryFade(archive, content, photos, elements) {
+function setUpTimelineEntryFade(archive, content, getTimelinePhotos, elements) {
   const awaitedFades = new WeakSet();
   let waitingForPhotos = false;
   let checkFrame = null;
@@ -137,7 +147,7 @@ function setUpTimelineEntryFade(archive, content, photos, elements) {
     if (content.querySelector("img.is-selected")) return;
 
     const viewport = content.getBoundingClientRect();
-    const visiblePhotos = Array.from(photos).filter((photo) => {
+    const visiblePhotos = Array.from(getTimelinePhotos()).filter((photo) => {
       const rect = photo.getBoundingClientRect();
       return (
         rect.right > viewport.left &&
@@ -147,17 +157,24 @@ function setUpTimelineEntryFade(archive, content, photos, elements) {
       );
     });
 
-    if (visiblePhotos.some((photo) =>
-      !photo.hasAttribute("src") && !photo.dataset.renderFailed,
-    )) {
+    if (
+      visiblePhotos.some(
+        (photo) => !photo.hasAttribute("src") && !photo.dataset.renderFailed,
+      )
+    ) {
       return;
     }
 
     const activeFades = visiblePhotos.flatMap((photo) =>
-      photo.getAnimations().filter((animation) =>
-        (animation.id === "archive-fade" || animation.id === "photo-decay-fade") &&
-        animation.playState !== "finished" && animation.playState !== "idle",
-      ),
+      photo
+        .getAnimations()
+        .filter(
+          (animation) =>
+            (animation.id === "archive-fade" ||
+              animation.id === "photo-decay-fade") &&
+            animation.playState !== "finished" &&
+            animation.playState !== "idle",
+        ),
     );
 
     if (activeFades.length) {

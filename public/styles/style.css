@@ -199,7 +199,6 @@
     position: absolute;
     top: calc(100% + 6px);
     left: 0;
-    inline-size: -moz-max-content;
     inline-size: max-content;
   }
 }
@@ -243,10 +242,11 @@
 }
 
 .archive-photos {
+  position: relative;
   transform-origin: top left;
   transition: transform 320ms ease;
 }
-.archive-photos img {
+.archive-photos :is(img, .photo-crossfade) {
   --scaled-photo-width: calc(
     var(--archive-photo-width) * var(--archive-images-scale)
   );
@@ -258,7 +258,14 @@
   width: var(--scaled-photo-width);
   height: var(--scaled-photo-height);
 }
-.archive-photos:has(> img.is-selected) > img:not(.is-selected) {
+.archive-photos .photo-crossfade {
+  position: absolute;
+  left: var(--crossfade-left);
+  top: var(--crossfade-top);
+  background-size: 100% 100%;
+  pointer-events: none;
+}
+.archive-photos:has(> img.is-selected) > img:not(.is-selected), .archive-photos:has(> img.is-selected) > img:not(.is-selected) + .photo-crossfade {
   visibility: hidden;
 }
 
@@ -296,7 +303,6 @@
   display: flex;
   align-items: flex-start;
   gap: 4px;
-  width: -moz-max-content;
   width: max-content;
 }
 .archive-container:has([data-view=timeline].is-selected) .timeline-line {
@@ -310,7 +316,6 @@
 }
 .archive-container:has([data-view=timeline].is-selected) .timeline-date {
   position: absolute;
-  width: -moz-max-content;
   width: max-content;
   font-size: var(--font-size-base);
   line-height: 16px;
@@ -383,12 +388,12 @@
   width: max(100%, var(--scaled-gallery-width));
   height: max(100%, var(--scaled-gallery-height));
 }
-.archive-container:has([data-view=gallery].is-selected) .archive-photos img {
+.archive-container:has([data-view=gallery].is-selected) .archive-photos :is(img, .photo-crossfade) {
   position: absolute;
   left: calc(var(--gallery-photo-x) * var(--archive-images-scale) + 15px + var(--scaled-gallery-width) * var(--gallery-repeat-x, 0));
   top: calc(var(--gallery-photo-y) * var(--archive-images-scale) + 15px + var(--scaled-gallery-height) * var(--gallery-repeat-y, 0));
 }
-.archive-container:has([data-view=gallery].is-selected) .archive-photos:not(:has(> img.is-selected)) img {
+.archive-container:has([data-view=gallery].is-selected) .archive-photos:not(:has(> img.is-selected)) :is(img, .photo-crossfade) {
   translate: calc(var(--scaled-photo-width) * var(--gallery-parallax-x, 0)) calc(var(--scaled-photo-height) * var(--gallery-parallax-y, 0));
 }
 
@@ -849,4 +854,6 @@ body {
 
 .outer-container:has(.archive-container.is-active) > .intro-container {
   display: none;
-}/*# sourceMappingURL=style.css.map */
+}
+
+/*# sourceMappingURL=style.css.map */

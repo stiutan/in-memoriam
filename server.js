@@ -1,0 +1,172 @@
+import express from "express";
+import http from "node:http";
+import {
+  images as photosFromBundle,
+  withPhotoTimestamp,
+} from "./public/scripts/images.js";
+import {
+  getNextStepDelay,
+  getNumSteps,
+} from "./public/scripts/decays/decay-clock.js";
+import { getDecayedPhoto } from "./render-photo.js";
+import {
+  checkPhotoExists,
+  getPhotos,
+  getPhotoById,
+  insertPhoto,
+} from "./db.js";
+import { randomUUID } from "node:crypto";
+import { loadImage } from "@napi-rs/canvas";
+import multer from "multer";
+import { saveOriginal } from "./photo-storage.js";
+import {
+  hasIsoDateFormat,
+  isValidCalendarDate,
+} from "./public/scripts/helpers.js";
+import {
+  MAX_DECAY_STEPS,
+  MAX_PHOTO_EDGE,
+} from "./public/scripts/decays/constants.js";
+
+const app = express();
+const server = http.createServer(app);
+
+app.use("/", express.static("public"));
+
+// grab num steps by image
+app.get("/decay-steps", async (req, res) => {
+  const rate = req.query.rate ?? "y";
+  if (rate !== "s" && rate !== "y") {
+    res.status(400).send("rate must be s or y");
+    return;
+  }
+
+  const now = Date.now();
+  let nextStepInMs = null;
+
+  const photosFromDb = await getPhotos();
+  const photos = [...photosFromBundle, ...photosFromDb.map(withPhotoTimestamp)];
+
+  const steps = photos.map(({ id, timestamp }) => {
+    const step = getNumSteps(timestamp, rate, now);
+    const delay = getNextStepDelay(timestamp, rate, step, now);
+    if (delay !== null) {
+      nextStepInMs = Math.min(nextStepInMs ?? Infinity, delay);
+    }
+
+    return { id, step };
+  });
+
+  res.json({ steps, nextStepInMs });
+});
+
+// grab photos from postgres
+app.get("/photos", async (req, res) => {
+  res.json(await getPhotos());
+});
+
+// trim optional upload text and store empty values as null
+function textOrNull(value) {
+  return typeof value === "string" ? value.trim() || null : null;
+}
+
+const uploadPhoto = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
+});
+
+// upload photo to bucket and insert to table, or send errors
+app.post("/photos", uploadPhoto.single("photo"), async (req, res) => {
+  const { caption, location, date } = req.body ?? {};
+  const file = req.file;
+
+  if (!file) {
+    return res.status(400).json({ error: "Choose a photo." });
+  }
+
+  if (!hasIsoDateFormat(date)) {
+    return res.status(400).json({ error: "Enter a complete date." });
+  }
+
+  if (!isValidCalendarDate(date)) {
+    return res.status(400).json({ error: "Enter a valid date." });
+  }
+
+  const image = await loadImage(file.buffer).catch(() => null);
+  if (!image) {
+    return res.status(400).json({ error: "This photo could not be opened." });
+  }
+
+  const id = randomUUID();
+  const filePath = `originals/${id}`;
+
+  await saveOriginal(filePath, file.buffer, file.mimetype);
+
+  let photo;
+
+  try {
+    photo = await insertPhoto({
+      id,
+      filePath,
+      date,
+      caption: textOrNull(caption),
+      location: textOrNull(location),
+      width: image.width,
+      height: image.height,
+    });
+  } catch (insertError) {
+    try {
+      // ensure upload to bucket worked, otherwise delete from table
+      if (!(await checkPhotoExists(id))) {
+        await deleteOriginal(filePath);
+      }
+    } catch (cleanupError) {
+      console.error(
+        "Could not verify or clean up upload",
+        filePath,
+        cleanupError,
+      );
+    }
+
+    throw insertError;
+  }
+
+  res.status(201).json(photo);
+});
+
+const renderEdges = new Map([
+  ["thumbnail", MAX_PHOTO_EDGE],
+  ["focus", 960],
+]);
+
+// serves a url for the image src -- different clients will fetch the image from here so we only have to call/render once
+app.get("/photos/:id/decayedPhoto", async (req, res) => {
+  const { id } = req.params;
+  const photoFromBundle = photosFromBundle.find((photo) => photo.id === id);
+  const photo = photoFromBundle ?? (await getPhotoById(id)); // check bundle, then check db
+  if (!photo) return res.sendStatus(404);
+
+  const rawStep = req.query.step ?? "0";
+  const step = Number(rawStep);
+  if (
+    typeof rawStep !== "string" ||
+    !/^\d+$/.test(rawStep) ||
+    step > MAX_DECAY_STEPS
+  ) {
+    return res.sendStatus(400);
+  }
+
+  const size = req.query.size ?? "thumbnail";
+  const maxEdge = renderEdges.get(size);
+  if (maxEdge === undefined) {
+    return res.sendStatus(400);
+  }
+
+  const png = await getDecayedPhoto(photo, step, maxEdge);
+  res.type("png").send(png);
+});
+
+const port = Number(process.env.PORT || 8002);
+server.listen(port, () => {
+  console.log(`Server listening on port ${port}`);
+});

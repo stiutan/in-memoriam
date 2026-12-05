@@ -1,6 +1,6 @@
 import { readPhotoMetadata } from "./photo-metadata.js";
 import { setUpCamera } from "./photo-camera.js";
-import { getFocusedPhotoBounds } from "./helpers.js";
+import { getFocusedPhotoBounds, isValidCalendarDate } from "./helpers.js";
 
 const Stages = Object.freeze({
   CAPTURE: "capture",
@@ -16,6 +16,8 @@ const Actions = Object.freeze({
   CANCEL: "cancel",
   ADD: "add",
 });
+
+let previewFile;
 
 export function setUpPreviewPhoto() {
   const container = document.querySelector(".preview-photo-container");
@@ -154,10 +156,7 @@ function validateDate(fields, error) {
   // check day makes sense for month incl. leap year
   if (isValidDate()) {
     const date = `${year.value}-${month.value}-${day.value}`;
-    const timestamp = Date.parse(date);
-    validDay =
-      Number.isFinite(timestamp) &&
-      new Date(timestamp).toISOString().slice(0, 10) === date;
+    validDay = isValidCalendarDate(date);
   }
 
   // set form to red if invalid
@@ -165,7 +164,12 @@ function validateDate(fields, error) {
     fields[index].setAttribute("aria-invalid", String(!valid));
   });
 
-  error.textContent = isValidDate() ? "" : "invalid date";
+  const hasMissingPart = fields.some((field) => field.value.trim() === "");
+  if (hasMissingPart) {
+    error.textContent = "enter a complete date";
+  } else {
+    error.textContent = isValidDate() ? "" : "invalid date";
+  }
 
   return isValidDate();
 }
@@ -184,11 +188,50 @@ function reset({ shouldResetCamera = true } = {}) {
 
   const form = container.querySelector(".preview-photo-form");
   resetForm(form);
-  resetDate(container);
+
+  resetErrors(container);
+
+  previewFile = null;
 }
 
-const addToArchive = () => close(Actions.ADD);
-const cancelPreview = () => close(Actions.CANCEL);
+async function addToArchive() {
+  const form = document.querySelector(".preview-photo-form");
+  const error = document.querySelector(".preview-photo-save-error");
+  const { year, month, day, caption, location } = form.elements;
+
+  if (!previewFile || form.inert) return;
+
+  const body = new FormData();
+  body.set("photo", previewFile);
+  body.set("caption", caption.value);
+  body.set("location", location.value);
+  body.set("date", `${year.value}-${month.value}-${day.value}`);
+
+  error.textContent = "";
+  disableForm(form);
+
+  try {
+    const res = await fetch("./photos", { method: "POST", body });
+    if (!res.ok) throw new Error("Upload failed");
+
+    const addedPhoto = await res.json();
+    await close(Actions.ADD);
+
+    document.dispatchEvent(
+      new CustomEvent("photoadded", { detail: addedPhoto }),
+    );
+  } catch {
+    error.textContent = "ERROR: Couldn’t save the photo. Try again.";
+    enableForm(form);
+  }
+}
+
+function cancelPreview() {
+  const form = document.querySelector(".preview-photo-form");
+  if (form.inert) return;
+
+  close(Actions.CANCEL);
+}
 
 async function close(action) {
   const container = document.querySelector(".preview-photo-container");
@@ -260,6 +303,7 @@ async function preparePreview(file, captureDate = "") {
   }
 
   // set up image
+  previewFile = file;
   container.dataset.origin = fromCamera ? Origins.CAMERA : Origins.UPLOAD;
   container.dataset.stage = Stages.DETAILS;
   container.style.setProperty(
@@ -306,15 +350,18 @@ const resetForm = (form) => {
     .forEach((field) => field.removeAttribute("aria-invalid"));
 };
 
-const resetDate = (container) => {
-  const dateError = container.querySelector(".preview-photo-date-error");
-  dateError.textContent = "";
-};
-
-function resetImage(image) {
+const resetImage = (image) => {
   const imageUrl = image.getAttribute("src");
   if (imageUrl) {
     URL.revokeObjectURL(imageUrl);
   }
   image.removeAttribute("src");
-}
+};
+
+const resetErrors = (container) => {
+  const dateError = container.querySelector(".preview-photo-date-error");
+  const saveError = container.querySelector(".preview-photo-save-error");
+
+  dateError.textContent = "";
+  saveError.textContent = "";
+};

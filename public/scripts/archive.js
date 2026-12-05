@@ -1,19 +1,25 @@
-import { setUpPhotos } from "./archive-photos.js";
+import { loadFocusedPhotoSource, setUpPhotos } from "./archive-photos.js";
 import { setUpGalleryParallax } from "./archive-gallery.js";
 import { setUpTimelineLine } from "./archive-timeline.js";
 import { setUpArchiveScrolling } from "./archive-scrolling.js";
-import { images } from "./images.js";
+import { loadArchivePhotos, withPhotoTimestamp } from "./images.js";
 import { getFocusedPhotoBounds } from "./helpers.js";
 
-export function setUpArchive() {
-  setUpPhotos();
-  setUpTimelineLine();
+const archivePhotos = await loadArchivePhotos();
 
+export function setUpArchive() {
+  const addArchivePhoto = setUpPhotos(archivePhotos);
+  document.addEventListener("photoadded", (event) => {
+    addArchivePhoto(withPhotoTimestamp(event.detail));
+  });
+
+  setUpTimelineLine(archivePhotos);
   const resetParallax = setUpGalleryParallax({
     isGalleryViewActive,
     selectedPhotoOrNull,
   });
-  const clearPhotoFocus = setUpPhotoFocus(resetParallax);
+
+  const clearPhotoFocus = setUpPhotoFocus(archivePhotos, resetParallax);
 
   setUpArchiveScrolling({
     clearPhotoFocus,
@@ -23,20 +29,17 @@ export function setUpArchive() {
   setUpArchiveNewView();
 }
 
-function setUpPhotoFocus(resetParallax) {
-  const container = document.querySelector(".archive-container");
-  const content = document.querySelector(".archive-content");
+function setUpPhotoFocus(archivePhotos, resetParallax) {
   const photos = document.querySelector(".archive-photos");
-  const details = container.querySelector(".focus-photo-details");
-  const caption = details.querySelector(".focus-photo-caption");
-  const metadata = details.querySelector(".focus-photo-metadata");
-  const location = details.querySelector(".focus-photo-location");
-  const date = details.querySelector(".focus-photo-date");
-  const imagesById = new Map(images.map((image) => [image.id, image]));
+  const details = document.querySelector(".focus-photo-details");
   let focusRequestId = 0;
 
   const deselectPhoto = () => {
-    selectedPhotoOrNull()?.classList.remove("is-selected");
+    const photo = selectedPhotoOrNull();
+    if (!photo) return;
+
+    photo.removeAttribute("srcset"); // remove focts photo src
+    photo.classList.remove("is-selected");
   };
 
   const clearPhotoFocus = () => {
@@ -48,17 +51,24 @@ function setUpPhotoFocus(resetParallax) {
   };
 
   function prepareFocusedPhotoDetails(photo) {
-    const image = imagesById.get(photo.dataset.photoId);
-    const [year, month, day] = (image?.date ?? "").split("-");
+    const caption = details.querySelector(".focus-photo-caption");
+    const metadata = details.querySelector(".focus-photo-metadata");
+    const location = details.querySelector(".focus-photo-location");
+    const date = details.querySelector(".focus-photo-date");
 
-    caption.textContent = (image?.caption ?? "")
+    const archivePhoto = archivePhotos.find(
+      ({ id }) => id === photo.dataset.photoId,
+    );
+
+    caption.textContent = (archivePhoto?.caption ?? "")
       .trim()
       .split(/\r?\n/)
       .filter((line) => line.trim() !== "")
       .join("\n");
-    location.textContent = image?.location?.trim() ?? "";
+    location.textContent = archivePhoto?.location?.trim() ?? "";
+    const [year, month, day] = (archivePhoto?.date ?? "").split("-");
     date.textContent = [month, day, year].filter(Boolean).join(".");
-    date.dateTime = image?.date ?? "";
+    date.dateTime = archivePhoto?.date ?? "";
 
     caption.hidden = !caption.textContent;
     location.hidden = !location.textContent;
@@ -71,7 +81,8 @@ function setUpPhotoFocus(resetParallax) {
   async function showFocusedPhoto(photo) {
     const requestId = ++focusRequestId;
     prepareFocusedPhotoDetails(photo);
-    focusPhoto(container, content, photos, photo, details);
+    focusPhoto(photo);
+    upgradeFocusedPhoto(photo);
 
     const transition = photos
       .getAnimations()
@@ -82,6 +93,30 @@ function setUpPhotoFocus(resetParallax) {
     }
   }
 
+  // upgrade from thumbnail src with smaller maxedge to largesrc
+  async function upgradeFocusedPhoto(photo) {
+    if (!photo.hasAttribute("src") || photo.hasAttribute("srcset")) return;
+
+    const thumbnailSrc = photo.src;
+    const focusSrc = await loadFocusedPhotoSource(thumbnailSrc);
+
+    if (
+      focusSrc &&
+      selectedPhotoOrNull() === photo &&
+      photo.src === thumbnailSrc
+    ) {
+      photo.srcset = focusSrc;
+    }
+  }
+
+  photos.addEventListener("photosourcechange", (event) => {
+    const photo = selectedPhotoOrNull();
+    if (photo && event.target === photo) {
+      upgradeFocusedPhoto(photo);
+    }
+  });
+
+  const content = document.querySelector(".archive-content");
   content.addEventListener("click", (event) => {
     if (!isArchiveActive()) return;
 
@@ -110,6 +145,7 @@ function setUpPhotoFocus(resetParallax) {
     }
   }).observe(content);
 
+  const container = document.querySelector(".archive-container");
   container.addEventListener("viewchange", () => {
     photos.style.transition = "none";
     resetParallax();
@@ -121,7 +157,12 @@ function setUpPhotoFocus(resetParallax) {
   return clearPhotoFocus;
 }
 
-function focusPhoto(container, content, photos, photo, details) {
+function focusPhoto(photo) {
+  const container = document.querySelector(".archive-container");
+  const content = document.querySelector(".archive-content");
+  const photos = document.querySelector(".archive-photos");
+  const details = container.querySelector(".focus-photo-details");
+
   const contentRect = content.getBoundingClientRect();
   const photosRect = photos.getBoundingClientRect();
   const photoRect = photo.getBoundingClientRect();

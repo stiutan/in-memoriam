@@ -4,7 +4,7 @@ import { setUpMenu } from "./menu.js";
 import { setUpArchive } from "./archive.js";
 import { setUpPreviewPhoto } from "./photo-preview.js";
 
-const skipIntro = true; // Set to false to restore the intro after testing.
+const skipIntro = false;
 
 if (skipIntro) {
   document.querySelector(".archive-container").classList.add("is-active");

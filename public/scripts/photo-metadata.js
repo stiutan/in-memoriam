@@ -1,3 +1,5 @@
+import { hasIsoDateFormat, isValidCalendarDate } from "./helpers.js";
+
 export async function readPhotoMetadata(file) {
   const { load } = await import("./vendor/exifreader.js");
   let tags;
@@ -63,10 +65,5 @@ function tagText(tag) {
 
 function captureDate(value) {
   const date = value.slice(0, 10).replaceAll(":", "-");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return "";
-
-  const timestamp = Date.parse(date);
-  return Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === date
-    ? date
-    : "";
+  return hasIsoDateFormat(date) && isValidCalendarDate(date) ? date : "";
 }

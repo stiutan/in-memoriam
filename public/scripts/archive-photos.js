@@ -1,61 +1,96 @@
-import { images as catalogImages } from "./images.js";
 import { decay, getNumSteps } from "./decays/decay.js";
 
-export function setUpPhotos() {
-  const images = catalogImages.filter((image) => !image.excluded);
-  if (images.length === 0) return;
+export async function loadFocusedPhotoSource(thumbnailSrc) {
+  const url = new URL(thumbnailSrc);
+  if (
+    !url.pathname.endsWith("/decayedPhoto") ||
+    !url.searchParams.has("step")
+  ) {
+    return;
+  }
+
+  url.searchParams.set("size", "focus");
+  const image = new Image();
+  image.src = url.href;
+
+  try {
+    await image.decode();
+    return image.src;
+  } catch {
+    return;
+  }
+}
+
+async function fetchDecaySteps(rate) {
+  const res = await fetch(`./decay-steps?rate=${rate}`);
+  if (!res.ok) {
+    throw new Error(`Could not load decay steps (${res.status})`);
+  }
+
+  const { steps, nextStepInMs } = await res.json();
+  return {
+    stepsById: new Map(steps.map(({ id, step }) => [id, step])),
+    nextStepInMs,
+  };
+}
+
+export function setUpPhotos(archivePhotos) {
+  if (archivePhotos.length === 0) return;
 
   const archive = document.querySelector(".archive-container");
   const photos = document.querySelector(".archive-photos");
 
-  const positionsByImage = new Map();
+  const positionsByPhoto = new Map();
+  const elementsByPhoto = new Map();
 
-  // set up posittions of images
-  const start = Math.floor(Math.random() * images.length);
-  for (let i = 0; i < images.length; i++) {
-    const image = images[(start + i) % images.length];
+  // set up posittions of archivePhotos
+  const start = Math.floor(Math.random() * archivePhotos.length);
+  for (let i = 0; i < archivePhotos.length; i++) {
+    const archivePhoto = archivePhotos[(start + i) % archivePhotos.length];
     const position = getGalleryImgPosition(
-      image,
-      images.length,
-      positionsByImage,
+      archivePhoto,
+      archivePhotos.length,
+      positionsByPhoto,
     );
 
-    positionsByImage.set(image, position);
+    positionsByPhoto.set(archivePhoto, position);
   }
-
-  // then calculate gallery position/size based on placed photos
-  const {
-    left: galleryLeft,
-    top: galleryTop,
-    width: galleryWidth,
-    height: galleryHeight,
-  } = getGalleryPosition(positionsByImage);
 
   const setPhotosToData = setUpPhotoDecay(archive);
 
-  // then place images randomly around the center
-  images.forEach((image) => {
+  // update gallery dimensions and align each photo with the new origin
+  function updateGalleryBounds() {
+    const { left, top, width, height } = getGalleryPosition(positionsByPhoto);
+    photos.style.setProperty("--gallery-width", `${width}px`);
+    photos.style.setProperty("--gallery-height", `${height}px`);
+
+    for (const [archivePhoto, elements] of elementsByPhoto) {
+      const { x, y } = positionsByPhoto.get(archivePhoto);
+      for (const element of elements) {
+        element.style.setProperty("--gallery-photo-x", `${x - left}px`);
+        element.style.setProperty("--gallery-photo-y", `${y - top}px`);
+      }
+    }
+  }
+
+  // create and register a photo and its gallery clones
+  function addPhotoElements(archivePhoto, before = null) {
+    // place images randomly around the center
     const {
-      x: photoX,
-      y: photoY,
       width: photoWidth,
       height: photoHeight,
-    } = positionsByImage.get(image);
-    const photo = getImageElement(image);
+    } = positionsByPhoto.get(archivePhoto);
+    const photo = getImageElement(archivePhoto);
     const data = {
-      image,
+      archivePhoto,
       elements: [], // includes cloned img elements
       displayedSteps: null,
     };
 
-    const galleryPhotoX = photoX - galleryLeft;
-    const galleryPhotoY = photoY - galleryTop;
-    photo.style.setProperty("--gallery-photo-x", `${galleryPhotoX}px`);
-    photo.style.setProperty("--gallery-photo-y", `${galleryPhotoY}px`);
     photo.style.setProperty("--archive-photo-width", `${photoWidth}px`);
     photo.style.setProperty("--archive-photo-height", `${photoHeight}px`);
 
-    photos.append(photo);
+    photos.insertBefore(photo, before);
     setPhotosToData(photo, data);
 
     // add clones for infinite scrolling (og is in top left)
@@ -69,13 +104,46 @@ export function setUpPhotos() {
       clone.style.setProperty("--gallery-repeat-x", `${repeatX}`);
       clone.style.setProperty("--gallery-repeat-y", `${repeatY}`);
 
-      photos.append(clone);
+      photos.insertBefore(clone, before);
       setPhotosToData(clone, data);
     }
-  });
+    elementsByPhoto.set(archivePhoto, data.elements);
+  }
 
-  photos.style.setProperty("--gallery-width", `${galleryWidth}px`);
-  photos.style.setProperty("--gallery-height", `${galleryHeight}px`);
+  archivePhotos.forEach((archivePhoto) => addPhotoElements(archivePhoto));
+  updateGalleryBounds();
+
+  return function addArchivePhoto(archivePhoto) {
+    if (archivePhotos.some(({ id }) => id === archivePhoto.id)) return;
+
+    const nextIndex = archivePhotos.findIndex(
+      ({ timestamp }) => timestamp > archivePhoto.timestamp,
+    );
+    const nextPhoto = archivePhotos[nextIndex];
+    const before = nextPhoto
+      ? photos.querySelector(
+          `img[data-photo-id="${nextPhoto.id}"]:not(.gallery-clone)`,
+        )
+      : null;
+
+    positionsByPhoto.set(
+      archivePhoto,
+      getGalleryImgPosition(
+        archivePhoto,
+        archivePhotos.length + 1,
+        positionsByPhoto,
+      ),
+    );
+
+    archivePhotos.splice(
+      nextIndex === -1 ? archivePhotos.length : nextIndex,
+      0,
+      archivePhoto,
+    );
+    addPhotoElements(archivePhoto, before);
+    updateGalleryBounds();
+    archive.dispatchEvent(new Event("photocatalogchange"));
+  };
 }
 
 function getImageElement(image) {
@@ -89,8 +157,8 @@ function getImageElement(image) {
   return element;
 }
 
-function getGalleryImgPosition(image, numImages, positionsByImage) {
-  const position = positionsByImage.get(image);
+function getGalleryImgPosition(image, numImages, positionsByPhoto) {
+  const position = positionsByPhoto.get(image);
   if (position) {
     return position;
   }
@@ -117,7 +185,7 @@ function getGalleryImgPosition(image, numImages, positionsByImage) {
 
   const { width, height } = getSize();
 
-  if (positionsByImage.size === 0) {
+  if (positionsByPhoto.size === 0) {
     const center = spread / 2;
     const { width, height } = getSize({ isCenterImage: true });
     return {
@@ -135,7 +203,7 @@ function getGalleryImgPosition(image, numImages, positionsByImage) {
     const x = Math.random() * (area - width);
     const y = Math.random() * (area - height);
 
-    const isTooClose = [...positionsByImage.values()].some((position) => {
+    const isTooClose = [...positionsByPhoto.values()].some((position) => {
       return (
         // too close horizontally
         x < position.x + position.width + gap &&
@@ -152,7 +220,11 @@ function getGalleryImgPosition(image, numImages, positionsByImage) {
 
 function setUpPhotoDecay(archive) {
   const selectedRate = archive.querySelector("[data-rate].is-selected");
+
   let rate = selectedRate?.dataset.rate ?? "y";
+  let stepsById = null;
+  let latestStepRequest = 0;
+  let decayTimer;
 
   const photosToData = new Map();
   const visiblePhotos = new Set();
@@ -160,17 +232,26 @@ function setUpPhotoDecay(archive) {
   // check if steps have increased based on time, update images as needed
   const updatePhoto = (photo) => {
     const data = photosToData.get(photo);
-    const numSteps = getNumSteps(data.image.timestamp, rate);
+
+    if (stepsById === null) {
+      // we're still waiting for a response so return early and keep old photo on scren
+      return;
+    }
+    const { id, timestamp } = data.archivePhoto;
+    const numSteps = stepsById.get(id) ?? getNumSteps(timestamp, rate);
 
     if (data.displayedSteps !== numSteps) {
+      data.renderController?.abort();
+      const controller = new AbortController();
+      data.renderController = controller;
       data.displayedSteps = numSteps;
       for (const element of data.elements) {
         delete element.dataset.renderFailed;
       }
 
-      decayPhoto(data, numSteps)
+      decayPhoto(data, numSteps, controller.signal)
         .catch((error) => {
-          if (data.displayedSteps === numSteps) {
+          if (!controller.signal.aborted) {
             for (const element of data.elements) {
               element.dataset.renderFailed = "true";
             }
@@ -216,22 +297,50 @@ function setUpPhotoDecay(archive) {
     }
   });
 
-  // listen for rate changes, update photos when changed
+  // listen for rate selection changes, update photos when changed
+  async function refreshDecaySteps() {
+    // cancel old sched when rate changes
+    clearTimeout(decayTimer);
+
+    const requestId = ++latestStepRequest;
+    stepsById = null;
+
+    const snapshot = await fetchDecaySteps(rate).catch(() => ({
+      stepsById: new Map(),
+      nextStepInMs: null,
+    }));
+
+    if (requestId !== latestStepRequest) return; // in case rate was toggled quickly
+
+    stepsById = snapshot.stepsById;
+    visiblePhotos.forEach(updatePhoto);
+
+    if (snapshot.nextStepInMs !== null) {
+      // browser timers can only wait about 24.9 days at once
+      const maxTimeoutMs = 2 ** 31 - 1;
+      const delay = Math.min(snapshot.nextStepInMs, maxTimeoutMs);
+      decayTimer = setTimeout(refreshDecaySteps, delay);
+    }
+  }
+
   archive.addEventListener("ratechange", (event) => {
     rate = event.target.dataset.rate;
-    visiblePhotos.forEach(updatePhoto);
+    refreshDecaySteps();
   });
+  archive.addEventListener("photocatalogchange", refreshDecaySteps);
+
+  refreshDecaySteps();
 
   return setPhotosToData;
 }
 
-function getGalleryPosition(positionsByImage) {
+function getGalleryPosition(positionsByPhoto) {
   let left = Infinity;
   let top = Infinity;
   let right = 0;
   let bottom = 0;
 
-  for (const { x, y, width, height } of positionsByImage.values()) {
+  for (const { x, y, width, height } of positionsByPhoto.values()) {
     left = Math.min(left, x);
     top = Math.min(top, y);
     right = Math.max(right, x + width);
@@ -246,53 +355,106 @@ function getGalleryPosition(positionsByImage) {
   };
 }
 
-async function decayPhoto(data, numSteps) {
-  const decayedCanvas = await decay(data.image, numSteps);
+async function decayPhoto(data, numSteps, signal) {
   const decayedImage = new Image();
-  decayedImage.src = decayedCanvas.toDataURL();
-  await decayedImage.decode(); // wait til decayed image to display is ready
+  const photoId = encodeURIComponent(data.archivePhoto.id);
+  decayedImage.src = `./photos/${photoId}/decayedPhoto?step=${numSteps}`;
 
-  if (data.displayedSteps !== numSteps) {
-    return;
+  try {
+    await decayedImage.decode();
+  } catch {
+    if (signal.aborted) return;
+
+    // standalone gitHub pages can still render in browser
+    const canvas = await decay(data.archivePhoto, numSteps);
+    decayedImage.src = canvas.toDataURL();
+    await decayedImage.decode(); // wait til decayed image to display is ready
   }
+
+  if (signal.aborted) return;
 
   const isFirstReveal = !data.elements[0].hasAttribute("src");
   if (!isFirstReveal) {
-    const fadeOuts = data.elements.map(fadeOutPhoto);
-    await Promise.all(fadeOuts.map((animation) => animation.finished));
-    fadeOuts.forEach((animation) => animation.cancel());
+    const focusedPhoto = data.elements.find((photo) =>
+      photo.classList.contains("is-selected"),
+    );
+    const nextFocusSrc = focusedPhoto
+      ? await loadFocusedPhotoSource(decayedImage.src)
+      : undefined;
+    if (signal.aborted) return;
 
-    if (data.displayedSteps !== numSteps) {
-      return;
-    }
+    await Promise.all(
+      data.elements.map((photo) => {
+        const focusSrc =
+          photo === focusedPhoto && photo.classList.contains("is-selected")
+            ? nextFocusSrc
+            : undefined;
+        return crossfadePhoto(photo, decayedImage.src, signal, focusSrc);
+      }),
+    );
+    return;
   }
 
-  const delay = isFirstReveal ? Math.random() * 600 : 0;
+  const delay = Math.random() * 600;
 
   // if a photo fades in, fade in all clones
   for (const element of data.elements) {
-    element.src = decayedImage.src;
+    setDisplayedPhotoSource(element, decayedImage.src);
     element.style.removeProperty("visibility");
     fadeInPhoto(element, delay);
   }
 }
 
-function fadeOutPhoto(photo) {
-  const animation = photo.animate([{ opacity: 1 }, { opacity: 0 }], {
-    duration: 120,
-    easing: "ease-in",
-    fill: "forwards",
-  });
-  animation.id = "photo-decay-fade";
-  return animation;
+async function crossfadePhoto(photo, thumbnailSrc, signal, focusSrc) {
+  const layer = document.createElement("span");
+  layer.className = "photo-crossfade";
+  layer.classList.toggle(
+    "gallery-clone",
+    photo.classList.contains("gallery-clone"),
+  );
+  layer.style.cssText = photo.style.cssText;
+  layer.style.removeProperty("visibility");
+  layer.style.setProperty("--crossfade-left", `${photo.offsetLeft}px`);
+  layer.style.setProperty("--crossfade-top", `${photo.offsetTop}px`);
+  layer.style.backgroundImage = `url("${focusSrc ?? thumbnailSrc}")`;
+  photo.after(layer);
+
+  const animation = fadeInPhoto(layer, 0, "both");
+  const cancel = () => animation.cancel();
+  signal.addEventListener("abort", cancel, { once: true });
+
+  try {
+    await animation.finished;
+    if (!signal.aborted) {
+      setDisplayedPhotoSource(photo, thumbnailSrc, focusSrc);
+    }
+  } catch (error) {
+    if (!signal.aborted) throw error;
+  } finally {
+    signal.removeEventListener("abort", cancel);
+    layer.remove();
+  }
 }
 
-function fadeInPhoto(photo, delay = 0) {
+function setDisplayedPhotoSource(photo, thumbnailSrc, focusSrc) {
+  const isFocused = photo.classList.contains("is-selected");
+  photo.src = thumbnailSrc;
+  if (isFocused && focusSrc) {
+    photo.srcset = focusSrc;
+  } else {
+    photo.removeAttribute("srcset");
+    if (isFocused) {
+      photo.dispatchEvent(new Event("photosourcechange", { bubbles: true }));
+    }
+  }
+}
+
+function fadeInPhoto(photo, delay = 0, fill = "backwards") {
   const animation = photo.animate([{ opacity: 0 }, { opacity: 1 }], {
     delay,
     duration: 240,
     easing: "ease-out",
-    fill: "backwards",
+    fill,
   });
 
   animation.id = "photo-decay-fade";

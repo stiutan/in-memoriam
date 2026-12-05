@@ -179,6 +179,7 @@
                     maxlength="2"
                     inputmode="numeric"
                     placeholder="mm"
+                    required
                     autocomplete="off" />
                   <span>.</span>
                   <input
@@ -188,6 +189,7 @@
                     maxlength="2"
                     inputmode="numeric"
                     placeholder="dd"
+                    required
                     autocomplete="off" />
                   <span>.</span>
                   <input
@@ -197,17 +199,16 @@
                     maxlength="4"
                     inputmode="numeric"
                     placeholder="yyyy"
+                    required
                     autocomplete="off" />
                 </div>
                 <p class="preview-photo-date-error"></p>
               </div>
             </div>
+            <p class="preview-photo-save-error"></p>
             <div class="preview-photo-actions">
               <div class="preview-photo-primary-actions">
-                <button
-                  class="preview-photo-take"
-                  type="button"
-                  disabled>
+                <button class="preview-photo-take" type="button" disabled>
                   take photo
                 </button>
                 <button class="preview-photo-add" type="button">
@@ -215,9 +216,7 @@
                 </button>
               </div>
               <div class="preview-photo-secondary-actions">
-                <button class="preview-photo-redo" type="button">
-                  redo
-                </button>
+                <button class="preview-photo-redo" type="button">redo</button>
                 <button class="preview-photo-cancel" type="button">
                   cancel
                 </button>
