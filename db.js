@@ -59,46 +59,85 @@ export async function checkPhotoExists(id) {
   return rowCount > 0;
 }
 
-// record a restore and advance its version
-export async function savePhotoRecall(photoId) {
-  const { rows } = await pool.query(
-    `INSERT INTO photo_recalls (photo_id, restored_at, recall_version)
-     VALUES ($1, now(), 1)
-     ON CONFLICT (photo_id) DO UPDATE
-     SET restored_at = now(),
-         recall_version = photo_recalls.recall_version + 1
-     RETURNING photo_id AS "photoId",
-               restored_at AS "restoredAt",
-               recall_version AS "recallVersion"`,
-    [photoId],
-  );
-
-  return rows[0];
-}
-
-// load the saved checkpoints for years mode
-export async function getYearsVisits() {
-  const { rows } = await pool.query(`
-    SELECT photo_id AS "photoId", visited_at AS "visitedAt", years_step AS step
-    FROM photo_visits
-  `);
-  return rows;
-}
-
-// restart the shared years clock and roll once to undo a step
-export async function saveYearsVisit(photoId, timestamp) {
+// run related writes in one transaction while holding a lock per photo
+// to avoid collisions (mult. ppl editing at the same time)
+async function withPhotoTransactionLock(photoId, work) {
   const client = await pool.connect();
 
   try {
     await client.query("BEGIN");
+    // turn photo id into a number postgres can use as a lock key
     await client.query(
       "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
       [photoId],
     );
 
+    const result = await work(client);
+
+    await client.query("COMMIT");
+    return result;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+// record a "jog my memory" action and advance its version
+export function savePhotoRecall(photoId) {
+  return withPhotoTransactionLock(photoId, async (client) => {
+    const useDatamosh = Math.random() < 0.5;
+    // add record of recall to table
+    const { rows } = await client.query(
+      `INSERT INTO photo_recalls (photo_id, restored_at, recall_version, use_datamosh)
+       VALUES ($1, clock_timestamp(), 1, $2)
+       ON CONFLICT (photo_id) DO UPDATE
+       SET restored_at = EXCLUDED.restored_at,
+           recall_version = photo_recalls.recall_version + 1,
+           use_datamosh = EXCLUDED.use_datamosh
+       RETURNING photo_id AS "photoId",
+                 restored_at AS "restoredAt",
+                 recall_version AS "recallVersion",
+                 use_datamosh AS "useDatamosh"`,
+      [photoId, useDatamosh],
+    );
+    const recall = rows[0];
+
+    // then ensure that we also log this as a visit
+    await client.query(
+      `INSERT INTO photo_visits (photo_id, visited_at, step)
+       VALUES ($1, $2, 0)
+       ON CONFLICT (photo_id) DO UPDATE
+       SET visited_at = EXCLUDED.visited_at, step = 0`,
+      [photoId, recall.restoredAt],
+    );
+
+    return recall;
+  });
+}
+
+// read the visit clock and recall version together
+export async function getDecayCheckpoints() {
+  const { rows } = await pool.query(`
+    SELECT COALESCE(v.photo_id, r.photo_id) AS "photoId",
+           v.visited_at AS "visitedAt",
+           v.step,
+           r.restored_at AS "restoredAt",
+           COALESCE(r.recall_version, 0) AS "recallVersion",
+           COALESCE(r.use_datamosh, false) AS "useDatamosh"
+    FROM photo_visits v
+    FULL OUTER JOIN photo_recalls r ON v.photo_id = r.photo_id
+  `);
+  return rows;
+}
+
+// restart the "last seen" visit checkpoint and roll once to undo a step
+export function saveYearsVisit(photoId, timestamp) {
+  return withPhotoTransactionLock(photoId, async (client) => {
     // look for the previous decay checkpoint to see when this was last visited (if any)
     const { rows } = await client.query(
-      `SELECT visited_at AS "visitedAt", years_step AS step
+      `SELECT visited_at AS "visitedAt", step
        FROM photo_visits WHERE photo_id = $1`,
       [photoId],
     );
@@ -109,23 +148,17 @@ export async function saveYearsVisit(photoId, timestamp) {
     const undo = Math.random() < VISIT_UNDO_CHANCE;
     const savedStep = undo ? Math.max(0, step - 1) : step;
 
-    // update the table with new visit info
+    // update the visits table
     const result = await client.query(
-      `INSERT INTO photo_visits (photo_id, visited_at, years_step)
+      `INSERT INTO photo_visits (photo_id, visited_at, step)
        VALUES ($1, $2, $3)
        ON CONFLICT (photo_id) DO UPDATE
        SET visited_at = EXCLUDED.visited_at,
-           years_step = EXCLUDED.years_step
-       RETURNING visited_at AS "visitedAt", years_step AS step`,
+           step = EXCLUDED.step
+       RETURNING visited_at AS "visitedAt", step`,
       [photoId, new Date(now), savedStep],
     );
 
-    await client.query("COMMIT");
     return result.rows[0];
-  } catch (error) {
-    await client.query("ROLLBACK");
-    throw error;
-  } finally {
-    client.release();
-  }
+  });
 }

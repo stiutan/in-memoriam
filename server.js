@@ -10,9 +10,9 @@ import {
   checkPhotoExists,
   getPhotos,
   getPhotoById,
-  getYearsVisits,
   insertPhoto,
   saveYearsVisit,
+  getDecayCheckpoints,
 } from "./db.js";
 import { saveOriginal } from "./photo-storage.js";
 import {
@@ -47,22 +47,32 @@ app.get("/decay-steps", async (req, res) => {
   const photosFromDb = await getPhotos();
   const photos = [...photosFromBundle, ...photosFromDb.map(withPhotoTimestamp)];
 
-  const visits = rate === "y" ? await getYearsVisits() : [];
-  const visitsById = new Map(visits.map((visit) => [visit.photoId, visit]));
+  const checkpoints = await getDecayCheckpoints();
+  const checkpointsById = new Map(checkpoints.map((c) => [c.photoId, c]));
   const now = Date.now();
 
   const steps = photos.map(({ id, timestamp }) => {
+    const checkpoint = checkpointsById.get(id);
+    const visit =
+      rate === "y" && checkpoint?.visitedAt ? checkpoint : undefined; // only years gets synced restorations
+
     const { step, nextStepInMs: delay } = getPhotoDecaySchedule(
       timestamp,
       rate,
       now,
-      visitsById.get(id),
+      visit,
     );
     if (delay !== null) {
       nextStepInMs = Math.min(nextStepInMs ?? Infinity, delay);
     }
 
-    return { id, step };
+    return {
+      id,
+      step,
+      recallVersion: checkpoint?.recallVersion ?? 0,
+      restoredAt: checkpoint?.restoredAt ?? null,
+      useDatamosh: checkpoint?.useDatamosh ?? false,
+    };
   });
 
   res.json({ steps, nextStepInMs });
@@ -189,6 +199,14 @@ app.post("/photos/:id/visit", async (req, res) => {
   const visit = await saveYearsVisit(photo.id, timestamp);
   io.emit("yearsvisit", { photoId: photo.id }); // inform client that a visit was made with years rate
   res.json(visit);
+});
+
+// call to log a memory jogged for a photo id
+app.post("/photos/:id/recall", async (req, res) => {
+  const photo = await findArchivePhoto(req.params.id);
+  if (!photo) return res.sendStatus(404);
+
+  res.json(await savePhotoRecall(photo.id));
 });
 
 const port = Number(process.env.PORT || 8002);
