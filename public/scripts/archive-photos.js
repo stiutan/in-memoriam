@@ -304,7 +304,9 @@ function setUpPhotoDecay(archive) {
     const stepsById = new Map();
     let nextStepInMs = null;
 
-    for (const { archivePhoto: { id, timestamp } } of photosToData.values()) {
+    for (const {
+      archivePhoto: { id, timestamp },
+    } of photosToData.values()) {
       if (stepsById.has(id)) continue; // gallery clones share a step
 
       const { step, nextStepInMs: delay } = getPhotoDecaySchedule(
@@ -314,7 +316,8 @@ function setUpPhotoDecay(archive) {
         secondsVisits.get(id),
       );
       stepsById.set(id, step);
-      if (delay !== null) nextStepInMs = Math.min(nextStepInMs ?? Infinity, delay);
+      if (delay !== null)
+        nextStepInMs = Math.min(nextStepInMs ?? Infinity, delay);
     }
 
     return { stepsById, nextStepInMs };
@@ -328,12 +331,13 @@ function setUpPhotoDecay(archive) {
     const requestId = ++latestStepRequest;
     stepsById = null;
 
-    const snapshot = rate === "s"
-      ? getSecondsSnapshot()
-      : await fetchDecaySteps(rate).catch(() => ({
-        stepsById: new Map(),
-        nextStepInMs: null,
-      }));
+    const snapshot =
+      rate === "s"
+        ? getSecondsSnapshot()
+        : await fetchDecaySteps(rate).catch(() => ({
+            stepsById: new Map(),
+            nextStepInMs: null,
+          }));
 
     if (requestId !== latestStepRequest) return; // in case rate was toggled quickly
 
@@ -389,6 +393,18 @@ function setUpPhotoDecay(archive) {
 
   // wait until the photo setup has registered the initial catalog
   queueMicrotask(() => refreshDecaySteps());
+
+  const socket = window.io?.();
+
+  function refreshYearsDecay() {
+    if (rate === "y") refreshDecaySteps();
+  }
+
+  // listen for server to inform when a visit was made
+  socket?.on("yearsvisit", refreshYearsDecay);
+
+  // listen when a reconnection (ex. wifi got disconnected) has been made -- refresh to be safe
+  socket?.on("connect", refreshYearsDecay);
 
   return setPhotosToData;
 }

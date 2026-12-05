@@ -96,18 +96,20 @@ export async function saveYearsVisit(photoId, timestamp) {
       [photoId],
     );
 
+    // look for the previous decay checkpoint to see when this was last visited (if any)
     const { rows } = await client.query(
       `SELECT visited_at AS "visitedAt", years_step AS step
        FROM photo_visits WHERE photo_id = $1`,
       [photoId],
     );
 
-    // roll once to undo a decay step
+    // determine what step it is now and then have a chance undo a decay step
     const now = Date.now();
     const { step } = getPhotoDecaySchedule(timestamp, "y", now, rows[0]);
     const undo = Math.random() < VISIT_UNDO_CHANCE;
     const savedStep = undo ? Math.max(0, step - 1) : step;
 
+    // update the table with new visit info
     const result = await client.query(
       `INSERT INTO photo_visits (photo_id, visited_at, years_step)
        VALUES ($1, $2, $3)

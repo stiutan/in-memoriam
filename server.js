@@ -23,12 +23,14 @@ import {
   MAX_DECAY_STEPS,
   MAX_PHOTO_EDGE,
 } from "./public/scripts/decays/constants.js";
+import { Server } from "socket.io";
 import { randomUUID } from "node:crypto";
 import { loadImage } from "@napi-rs/canvas";
 import multer from "multer";
 
 const app = express();
 const server = http.createServer(app);
+const io = new Server(server);
 
 app.use("/", express.static("public"));
 
@@ -178,13 +180,15 @@ app.get("/photos/:id/decayedPhoto", async (req, res) => {
   res.type("png").send(png);
 });
 
-// fetch visits for a photo id
+// call to log a visit for a photo id
 app.post("/photos/:id/visit", async (req, res) => {
   const photo = await findArchivePhoto(req.params.id);
   if (!photo) return res.sendStatus(404);
 
   const { timestamp } = withPhotoTimestamp(photo);
-  res.json(await saveYearsVisit(photo.id, timestamp));
+  const visit = await saveYearsVisit(photo.id, timestamp);
+  io.emit("yearsvisit", { photoId: photo.id }); // inform client that a visit was made with years rate
+  res.json(visit);
 });
 
 const port = Number(process.env.PORT || 8002);
