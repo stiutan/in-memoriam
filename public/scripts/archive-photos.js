@@ -1,5 +1,6 @@
 import { decay, getNumSteps } from "./decays/decay.js";
-import { getNextStepDelay } from "./decays/decay-clock.js";
+import { getPhotoDecaySchedule } from "./decays/decay-clock.js";
+import { VISIT_UNDO_CHANCE } from "./decays/constants.js";
 
 export async function loadFocusedPhotoSource(thumbnailSrc) {
   const url = new URL(thumbnailSrc);
@@ -224,11 +225,10 @@ function setUpPhotoDecay(archive) {
   let stepsById = null;
   let latestStepRequest = 0;
   let decayTimer;
-  const isLocal = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
-  let debugStartedAt;
 
   const photosToData = new Map();
   const visiblePhotos = new Set();
+  const secondsVisits = new Map();
 
   // check if steps have increased based on time, update images as needed
   const updatePhoto = (photo, isLive = false) => {
@@ -298,21 +298,29 @@ function setUpPhotoDecay(archive) {
     }
   });
 
-  // replay decay from step zero when seconds is selected locally
-  function getDebugDecaySnapshot() {
+  // calculate seconds steps and the next deadline in this tab
+  function getSecondsSnapshot() {
     const now = Date.now();
-    const step = getNumSteps(debugStartedAt, rate, now);
     const stepsById = new Map();
-    for (const { archivePhoto } of photosToData.values()) {
-      stepsById.set(archivePhoto.id, step);
+    let nextStepInMs = null;
+
+    for (const { archivePhoto: { id, timestamp } } of photosToData.values()) {
+      if (stepsById.has(id)) continue; // gallery clones share a step
+
+      const { step, nextStepInMs: delay } = getPhotoDecaySchedule(
+        timestamp,
+        "s",
+        now,
+        secondsVisits.get(id),
+      );
+      stepsById.set(id, step);
+      if (delay !== null) nextStepInMs = Math.min(nextStepInMs ?? Infinity, delay);
     }
-    return {
-      stepsById,
-      nextStepInMs: getNextStepDelay(debugStartedAt, rate, step, now),
-    };
+
+    return { stepsById, nextStepInMs };
   }
 
-  // listen for rate selection changes, update photos when changed
+  // update photo steps and schedule the next change
   async function refreshDecaySteps(isLive = false) {
     // cancel old sched when rate changes
     clearTimeout(decayTimer);
@@ -320,12 +328,12 @@ function setUpPhotoDecay(archive) {
     const requestId = ++latestStepRequest;
     stepsById = null;
 
-    const snapshot = debugStartedAt === undefined
-      ? await fetchDecaySteps(rate).catch(() => ({
-          stepsById: new Map(),
-          nextStepInMs: null,
-        }))
-      : getDebugDecaySnapshot();
+    const snapshot = rate === "s"
+      ? getSecondsSnapshot()
+      : await fetchDecaySteps(rate).catch(() => ({
+        stepsById: new Map(),
+        nextStepInMs: null,
+      }));
 
     if (requestId !== latestStepRequest) return; // in case rate was toggled quickly
 
@@ -342,12 +350,45 @@ function setUpPhotoDecay(archive) {
 
   archive.addEventListener("ratechange", (event) => {
     rate = event.target.dataset.rate;
-    debugStartedAt = isLocal && rate === "s" ? Date.now() : undefined;
     refreshDecaySteps();
   });
   archive.addEventListener("photocatalogchange", () => refreshDecaySteps());
 
-  refreshDecaySteps();
+  archive.addEventListener("photovisit", async (event) => {
+    const data = photosToData.get(event.target);
+    if (!data) return;
+
+    const { id, timestamp } = data.archivePhoto;
+    if (rate === "s") {
+      const now = Date.now();
+      const { step } = getPhotoDecaySchedule(
+        timestamp,
+        "s",
+        now,
+        secondsVisits.get(id),
+      );
+      const undo = Math.random() < VISIT_UNDO_CHANCE;
+      secondsVisits.set(id, {
+        visitedAt: now,
+        step: undo ? Math.max(0, step - 1) : step,
+      });
+      refreshDecaySteps();
+      return;
+    }
+
+    try {
+      const res = await fetch(`./photos/${encodeURIComponent(id)}/visit`, {
+        method: "POST",
+      });
+      if (!res.ok) throw new Error(`Could not save visit (${res.status})`);
+      if (rate === "y") await refreshDecaySteps();
+    } catch (error) {
+      console.error(error);
+    }
+  });
+
+  // wait until the photo setup has registered the initial catalog
+  queueMicrotask(() => refreshDecaySteps());
 
   return setPhotosToData;
 }
@@ -456,10 +497,12 @@ async function crossfadePhoto(
   signal.addEventListener("abort", cancel, { once: true });
 
   if (isLive && photo.classList.contains("is-selected")) {
-    photo.dispatchEvent(new CustomEvent("photocrossfadestart", {
-      bubbles: true,
-      detail: { step: numSteps, signal },
-    }));
+    photo.dispatchEvent(
+      new CustomEvent("photocrossfadestart", {
+        bubbles: true,
+        detail: { step: numSteps, signal },
+      }),
+    );
   }
 
   try {

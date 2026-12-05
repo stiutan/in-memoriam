@@ -4,20 +4,16 @@ import {
   images as photosFromBundle,
   withPhotoTimestamp,
 } from "./public/scripts/images.js";
-import {
-  getNextStepDelay,
-  getNumSteps,
-} from "./public/scripts/decays/decay-clock.js";
+import { getPhotoDecaySchedule } from "./public/scripts/decays/decay-clock.js";
 import { getDecayedPhoto } from "./render-photo.js";
 import {
   checkPhotoExists,
   getPhotos,
   getPhotoById,
+  getYearsVisits,
   insertPhoto,
+  saveYearsVisit,
 } from "./db.js";
-import { randomUUID } from "node:crypto";
-import { loadImage } from "@napi-rs/canvas";
-import multer from "multer";
 import { saveOriginal } from "./photo-storage.js";
 import {
   hasIsoDateFormat,
@@ -27,6 +23,9 @@ import {
   MAX_DECAY_STEPS,
   MAX_PHOTO_EDGE,
 } from "./public/scripts/decays/constants.js";
+import { randomUUID } from "node:crypto";
+import { loadImage } from "@napi-rs/canvas";
+import multer from "multer";
 
 const app = express();
 const server = http.createServer(app);
@@ -41,15 +40,22 @@ app.get("/decay-steps", async (req, res) => {
     return;
   }
 
-  const now = Date.now();
   let nextStepInMs = null;
 
   const photosFromDb = await getPhotos();
   const photos = [...photosFromBundle, ...photosFromDb.map(withPhotoTimestamp)];
 
+  const visits = rate === "y" ? await getYearsVisits() : [];
+  const visitsById = new Map(visits.map((visit) => [visit.photoId, visit]));
+  const now = Date.now();
+
   const steps = photos.map(({ id, timestamp }) => {
-    const step = getNumSteps(timestamp, rate, now);
-    const delay = getNextStepDelay(timestamp, rate, step, now);
+    const { step, nextStepInMs: delay } = getPhotoDecaySchedule(
+      timestamp,
+      rate,
+      now,
+      visitsById.get(id),
+    );
     if (delay !== null) {
       nextStepInMs = Math.min(nextStepInMs ?? Infinity, delay);
     }
@@ -139,11 +145,17 @@ const renderEdges = new Map([
   ["focus", 960],
 ]);
 
+// find a photo in the bundled or uploaded catalog
+async function findArchivePhoto(id) {
+  const bundled = photosFromBundle.find((photo) => photo.id === id);
+  return bundled ?? (await getPhotoById(id)); // check bundle, then check db
+}
+
 // serves a url for the image src -- different clients will fetch the image from here so we only have to call/render once
 app.get("/photos/:id/decayedPhoto", async (req, res) => {
   const { id } = req.params;
-  const photoFromBundle = photosFromBundle.find((photo) => photo.id === id);
-  const photo = photoFromBundle ?? (await getPhotoById(id)); // check bundle, then check db
+
+  const photo = await findArchivePhoto(id);
   if (!photo) return res.sendStatus(404);
 
   const rawStep = req.query.step ?? "0";
@@ -164,6 +176,15 @@ app.get("/photos/:id/decayedPhoto", async (req, res) => {
 
   const png = await getDecayedPhoto(photo, step, maxEdge);
   res.type("png").send(png);
+});
+
+// fetch visits for a photo id
+app.post("/photos/:id/visit", async (req, res) => {
+  const photo = await findArchivePhoto(req.params.id);
+  if (!photo) return res.sendStatus(404);
+
+  const { timestamp } = withPhotoTimestamp(photo);
+  res.json(await saveYearsVisit(photo.id, timestamp));
 });
 
 const port = Number(process.env.PORT || 8002);

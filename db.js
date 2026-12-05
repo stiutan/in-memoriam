@@ -1,3 +1,6 @@
+import { getPhotoDecaySchedule } from "./public/scripts/decays/decay-clock.js";
+import { VISIT_UNDO_CHANCE } from "./public/scripts/decays/constants.js";
+
 import pg from "pg";
 
 const pool = new pg.Pool({
@@ -21,7 +24,7 @@ export async function getPhotoById(id) {
   if (!hasUuidFormat) return null;
 
   const { rows } = await pool.query(
-    "SELECT id, file_path FROM photos WHERE id = $1",
+    "SELECT id, file_path, date::text AS date FROM photos WHERE id = $1",
     [id],
   );
 
@@ -54,4 +57,73 @@ export async function checkPhotoExists(id) {
   ]);
 
   return rowCount > 0;
+}
+
+// record a restore and advance its version
+export async function savePhotoRecall(photoId) {
+  const { rows } = await pool.query(
+    `INSERT INTO photo_recalls (photo_id, restored_at, recall_version)
+     VALUES ($1, now(), 1)
+     ON CONFLICT (photo_id) DO UPDATE
+     SET restored_at = now(),
+         recall_version = photo_recalls.recall_version + 1
+     RETURNING photo_id AS "photoId",
+               restored_at AS "restoredAt",
+               recall_version AS "recallVersion"`,
+    [photoId],
+  );
+
+  return rows[0];
+}
+
+// load the saved checkpoints for years mode
+export async function getYearsVisits() {
+  const { rows } = await pool.query(`
+    SELECT photo_id AS "photoId", visited_at AS "visitedAt", years_step AS step
+    FROM photo_visits
+  `);
+  return rows;
+}
+
+// restart the shared years clock and roll once to undo a step
+export async function saveYearsVisit(photoId, timestamp) {
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+    await client.query(
+      "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+      [photoId],
+    );
+
+    const { rows } = await client.query(
+      `SELECT visited_at AS "visitedAt", years_step AS step
+       FROM photo_visits WHERE photo_id = $1`,
+      [photoId],
+    );
+
+    // roll once to undo a decay step
+    const now = Date.now();
+    const { step } = getPhotoDecaySchedule(timestamp, "y", now, rows[0]);
+    const undo = Math.random() < VISIT_UNDO_CHANCE;
+    const savedStep = undo ? Math.max(0, step - 1) : step;
+
+    const result = await client.query(
+      `INSERT INTO photo_visits (photo_id, visited_at, years_step)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (photo_id) DO UPDATE
+       SET visited_at = EXCLUDED.visited_at,
+           years_step = EXCLUDED.years_step
+       RETURNING visited_at AS "visitedAt", years_step AS step`,
+      [photoId, new Date(now), savedStep],
+    );
+
+    await client.query("COMMIT");
+    return result.rows[0];
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 }

@@ -164,12 +164,14 @@ function setUpPhotoFocus(archivePhotos, resetParallax) {
       if (focusedCaption !== current || selectedPhotoOrNull() !== photo) return;
       if (current.crossfade !== crossfade || crossfade?.signal.aborted) return;
 
-      const latestStep = crossfade?.step ?? Number(photo.dataset.decayStep ?? 0);
+      const latestStep =
+        crossfade?.step ?? Number(photo.dataset.decayStep ?? 0);
       if (step !== latestStep || step === current.step) return;
 
       const changes = getChangedNouns(step);
       const previousStep = current.step;
-      const previousChanges = previousStep === null ? [] : getChangedNouns(previousStep);
+      const previousChanges =
+        previousStep === null ? [] : getChangedNouns(previousStep);
       current.step = step;
 
       // a step with the same nouns can keep the current text and animation
@@ -177,7 +179,9 @@ function setUpPhotoFocus(archivePhotos, resetParallax) {
 
       const animateStarts = new Set();
       if (crossfade && previousStep !== null && step > previousStep) {
-        const previousStarts = new Set(previousChanges.map(({ start }) => start));
+        const previousStarts = new Set(
+          previousChanges.map(({ start }) => start),
+        );
         for (const { start } of changes) {
           if (!previousStarts.has(start)) animateStarts.add(start);
         }
@@ -203,12 +207,17 @@ function setUpPhotoFocus(archivePhotos, resetParallax) {
 
     const crossfade = event.detail;
     current.crossfade = crossfade;
-    crossfade.signal.addEventListener("abort", () => {
-      if (focusedCaption !== current || current.crossfade !== crossfade) return;
+    crossfade.signal.addEventListener(
+      "abort",
+      () => {
+        if (focusedCaption !== current || current.crossfade !== crossfade)
+          return;
 
-      current.crossfade = undefined;
-      updateFocusedCaption(photo);
-    }, { once: true });
+        current.crossfade = undefined;
+        updateFocusedCaption(photo);
+      },
+      { once: true },
+    );
     updateFocusedCaption(photo, crossfade);
   });
 
@@ -233,11 +242,15 @@ function setUpPhotoFocus(archivePhotos, resetParallax) {
       return;
     }
 
+    if (selectedPhotoOrNull() === photo) return;
+
     deselectPhoto();
     photo.classList.add("is-selected");
 
     resetParallax();
     showFocusedPhoto(photo);
+
+    photo.dispatchEvent(new Event("photovisit", { bubbles: true }));
   });
 
   content.addEventListener("wheel", clearPhotoFocus, { passive: true });
