@@ -4,6 +4,7 @@ import { setUpTimelineLine } from "./archive-timeline.js";
 import { setUpArchiveScrolling } from "./archive-scrolling.js";
 import { loadArchivePhotos, withPhotoTimestamp } from "./images.js";
 import { getFocusedPhotoBounds } from "./helpers.js";
+import { setUpPhotoJog } from "./photo-jog.js";
 import { createCaptionDecay, renderDecayedCaption } from "./decays/caption.js";
 
 export async function setUpArchive() {
@@ -34,6 +35,10 @@ function setUpPhotoFocus(archivePhotos, resetParallax) {
   const details = document.querySelector(".focus-photo-details");
   let focusedCaption;
   let focusRequestId = 0;
+  const jog = setUpPhotoJog(details.closest(".archive-container"), () => {
+    const photo = selectedPhotoOrNull();
+    if (photo) focusPhoto(photo);
+  });
 
   // stop any word animations before replacing the caption
   function stopCaptionAnimations(current) {
@@ -44,6 +49,7 @@ function setUpPhotoFocus(archivePhotos, resetParallax) {
   }
 
   const deselectPhoto = () => {
+    jog.clear();
     stopCaptionAnimations(focusedCaption);
     focusedCaption = null;
     const photo = selectedPhotoOrNull();
@@ -107,6 +113,7 @@ function setUpPhotoFocus(archivePhotos, resetParallax) {
 
   async function showFocusedPhoto(photo) {
     const requestId = ++focusRequestId;
+    jog.updateButton();
     prepareFocusedPhotoDetails(photo);
     const captionUpdate = updateFocusedCaption(photo);
     focusPhoto(photo);
@@ -282,6 +289,7 @@ function focusPhoto(photo) {
   const content = document.querySelector(".archive-content");
   const photos = document.querySelector(".archive-photos");
   const details = container.querySelector(".focus-photo-details");
+  const jog = container.querySelector(".focus-photo-jog");
 
   const contentRect = content.getBoundingClientRect();
   const photosRect = photos.getBoundingClientRect();
@@ -307,19 +315,26 @@ function focusPhoto(photo) {
   const photoX = photoLeft + photoWidth / 2;
   const photoY = photoTop + photoHeight / 2;
 
-  const { maxWidth, maxHeight } = getFocusedPhotoBounds(content);
+  const { maxWidth: desktopMaxWidth, maxHeight } = getFocusedPhotoBounds(content);
+  const maxWidth = matchMedia("(width <= 600px)").matches
+    ? content.clientWidth - 32
+    : desktopMaxWidth;
   const scale = Math.min(maxWidth / photoWidth, maxHeight / photoHeight);
 
   const centerX = contentRect.left + content.clientWidth / 2;
   let centerY = contentRect.top + content.clientHeight / 2;
 
+  const archiveRect = container.getBoundingClientRect();
+  const gap = 8;
+  const jogGap = 32;
+  const focusedWidth = photoWidth * scale;
+  const focusedHeight = photoHeight * scale;
+  jog.style.width = `${focusedWidth}px`;
+  const jogSpace = jog.offsetHeight ? jog.offsetHeight + jogGap : 0;
+
   if (!details.hidden) {
-    const archiveRect = container.getBoundingClientRect();
-    const gap = 8;
-    const focusedWidth = photoWidth * scale;
-    const focusedHeight = photoHeight * scale;
     details.style.width = `${focusedWidth}px`;
-    details.style.maxHeight = `${Math.max(0, content.clientHeight - focusedHeight - 2 * gap)}px`;
+    details.style.maxHeight = `${Math.max(0, content.clientHeight - focusedHeight - jogSpace - 2 * gap)}px`;
 
     const detailsHeight = details.offsetHeight;
     const availableBottom = contentRect.bottom - gap;
@@ -327,10 +342,15 @@ function focusPhoto(photo) {
       centerY,
       availableBottom - focusedHeight / 2 - gap - detailsHeight,
     );
-
-    details.style.left = `${centerX - focusedWidth / 2 - archiveRect.left}px`;
-    details.style.top = `${centerY + focusedHeight / 2 + gap - archiveRect.top}px`;
   }
+  if (jogSpace) {
+    centerY = Math.max(centerY, contentRect.top + gap + jogSpace + focusedHeight / 2);
+  }
+  const left = centerX - focusedWidth / 2 - archiveRect.left;
+  details.style.left = `${left}px`;
+  details.style.top = `${centerY + focusedHeight / 2 + gap - archiveRect.top}px`;
+  jog.style.left = `${left}px`;
+  jog.style.top = `${centerY - focusedHeight / 2 - jogGap - archiveRect.top}px`;
   const x = centerX - (photosRect.left - viewLeft) - photoX * scale;
   const y = centerY - (photosRect.top - viewTop) - photoY * scale;
 

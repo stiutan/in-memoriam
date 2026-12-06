@@ -105,3 +105,64 @@
 .focus-photo-location {
   text-transform: uppercase;
 }
+
+.focus-photo-jog {
+  display: none;
+  padding-inline: 10px;
+  position: absolute;
+  translate: 0 -100%;
+  visibility: hidden;
+  text-align: center;
+  font-size: var(--font-size-base);
+  z-index: 1;
+}
+
+.focus-photo-details.is-visible + .focus-photo-jog {
+  visibility: visible;
+}
+
+.focus-photo-jog button span {
+  visibility: hidden;
+}
+
+.focus-photo-jog button:is(:hover, :focus-visible) span {
+  visibility: inherit;
+}
+
+@media (pointer: coarse) {
+  .focus-photo-jog {
+    display: block;
+  }
+
+  .focus-photo-jog button span {
+    visibility: inherit;
+  }
+}
+
+.focus-photo-jog button {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.focus-photo-jog button:disabled {
+  cursor: default;
+}
+
+.focus-photo-jog-status {
+  margin: 0;
+  font-weight: 500;
+}
+
+.focus-photo-jog-status.is-compact {
+  font-size: var.$menu-font-size;
+  font-weight: 400;
+}
+
+.focus-photo-jog-status:empty {
+  display: none;
+}

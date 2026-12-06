@@ -132,6 +132,16 @@ export async function getDecayCheckpoints() {
   return rows;
 }
 
+// read the saved render choice for the requested recall
+export async function getPhotoRecall(photoId, recallVersion) {
+  const { rows } = await pool.query(
+    `SELECT recall_version AS "recallVersion", use_datamosh AS "useDatamosh"
+     FROM photo_recalls WHERE photo_id = $1 AND recall_version = $2::bigint`,
+    [photoId, recallVersion],
+  );
+  return rows[0] ?? null;
+}
+
 // restart the "last seen" visit checkpoint and roll once to undo a step
 export function saveYearsVisit(photoId, timestamp) {
   return withPhotoTransactionLock(photoId, async (client) => {
@@ -159,6 +169,6 @@ export function saveYearsVisit(photoId, timestamp) {
       [photoId, new Date(now), savedStep],
     );
 
-    return result.rows[0];
+    return { ...result.rows[0], previousStep: step };
   });
 }

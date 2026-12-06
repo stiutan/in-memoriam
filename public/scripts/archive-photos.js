@@ -32,6 +32,7 @@ async function fetchDecaySteps(rate) {
   const { steps, nextStepInMs } = await res.json();
   return {
     stepsById: new Map(steps.map(({ id, step }) => [id, step])),
+    recalls: steps.filter(({ recallVersion }) => recallVersion > 0),
     nextStepInMs,
   };
 }
@@ -84,7 +85,6 @@ export function setUpPhotos(archivePhotos) {
     const data = {
       archivePhoto,
       elements: [], // includes cloned img elements
-      displayedSteps: null,
     };
 
     photo.style.setProperty("--archive-photo-width", `${photoWidth}px`);
@@ -220,6 +220,7 @@ function getGalleryImgPosition(image, numImages, positionsByPhoto) {
 
 function setUpPhotoDecay(archive) {
   const selectedRate = archive.querySelector("[data-rate].is-selected");
+  const recallVersionsById = new Map();
 
   let rate = selectedRate?.dataset.rate ?? "y";
   let stepsById = null;
@@ -230,37 +231,48 @@ function setUpPhotoDecay(archive) {
   const visiblePhotos = new Set();
   const secondsVisits = new Map();
 
+  function applyRecall({ id, recallVersion, restoredAt }) {
+    const version = Number(recallVersion);
+    if (version <= (recallVersionsById.get(id) ?? 0)) return false;
+
+    recallVersionsById.set(id, version);
+    secondsVisits.set(id, { visitedAt: restoredAt, step: 0 });
+    return true;
+  }
+
   // check if steps have increased based on time, update images as needed
   const updatePhoto = (photo, isLive = false) => {
     const data = photosToData.get(photo);
 
     if (stepsById === null) {
-      // we're still waiting for a response so return early and keep old photo on scren
+      // keep the current image on screen while the clock loads
       return;
     }
     const { id, timestamp } = data.archivePhoto;
     const numSteps = stepsById.get(id) ?? getNumSteps(timestamp, rate);
+    const recallVersion = recallVersionsById.get(id) ?? 0;
+    const renderKey = `${numSteps}:${recallVersion}`;
+    if (data.renderKey === renderKey) return;
 
-    if (data.displayedSteps !== numSteps) {
-      data.renderController?.abort();
-      const controller = new AbortController();
-      data.renderController = controller;
-      data.displayedSteps = numSteps;
-      for (const element of data.elements) {
-        delete element.dataset.renderFailed;
-      }
-
-      decayPhoto(data, numSteps, controller.signal, isLive)
-        .catch((error) => {
-          if (!controller.signal.aborted) {
-            for (const element of data.elements) {
-              element.dataset.renderFailed = "true";
-            }
-          }
-          console.error(error);
-        })
-        .finally(() => archive.dispatchEvent(new Event("photorendered")));
+    data.renderController?.abort();
+    const controller = new AbortController();
+    data.renderController = controller;
+    data.renderKey = renderKey;
+    for (const element of data.elements) {
+      delete element.dataset.renderFailed;
     }
+
+    decayPhoto(data, numSteps, recallVersion, controller.signal, isLive)
+      .catch((error) => {
+        if (controller.signal.aborted) return;
+
+        delete data.renderKey;
+        for (const element of data.elements) {
+          element.dataset.renderFailed = "true";
+        }
+        console.error(error);
+      })
+      .finally(() => archive.dispatchEvent(new Event("photorendered")));
   };
 
   // check which photos are on screen
@@ -332,15 +344,16 @@ function setUpPhotoDecay(archive) {
     stepsById = null;
 
     const snapshot =
-      rate === "s"
-        ? getSecondsSnapshot()
-        : await fetchDecaySteps(rate).catch(() => ({
+      rate === "y"
+        ? await fetchDecaySteps(rate).catch(() => ({
             stepsById: new Map(),
             nextStepInMs: null,
-          }));
+          }))
+        : getSecondsSnapshot();
 
     if (requestId !== latestStepRequest) return; // in case rate was toggled quickly
 
+    snapshot.recalls?.forEach(applyRecall);
     stepsById = snapshot.stepsById;
     visiblePhotos.forEach((photo) => updatePhoto(photo, isLive));
 
@@ -359,8 +372,16 @@ function setUpPhotoDecay(archive) {
   archive.addEventListener("photocatalogchange", () => refreshDecaySteps());
 
   archive.addEventListener("photovisit", async (event) => {
-    const data = photosToData.get(event.target);
+    const photo = event.target;
+    const data = photosToData.get(photo);
     if (!data) return;
+
+    const reportVisit = (previousStep, step) => {
+      photo.dispatchEvent(new CustomEvent("photovisitcomplete", {
+        bubbles: true,
+        detail: { previousStep, step },
+      }));
+    };
 
     const { id, timestamp } = data.archivePhoto;
     if (rate === "s") {
@@ -372,11 +393,13 @@ function setUpPhotoDecay(archive) {
         secondsVisits.get(id),
       );
       const undo = Math.random() < VISIT_UNDO_CHANCE;
+      const nextStep = undo ? Math.max(0, step - 1) : step;
       secondsVisits.set(id, {
         visitedAt: now,
-        step: undo ? Math.max(0, step - 1) : step,
+        step: nextStep,
       });
       refreshDecaySteps();
+      reportVisit(step, nextStep);
       return;
     }
 
@@ -385,7 +408,11 @@ function setUpPhotoDecay(archive) {
         method: "POST",
       });
       if (!res.ok) throw new Error(`Could not save visit (${res.status})`);
-      if (rate === "y") await refreshDecaySteps();
+      const { previousStep, step } = await res.json();
+      if (rate === "y") {
+        refreshDecaySteps();
+        reportVisit(previousStep, step);
+      }
     } catch (error) {
       console.error(error);
     }
@@ -403,8 +430,31 @@ function setUpPhotoDecay(archive) {
   // listen for server to inform when a visit was made
   socket?.on("yearsvisit", refreshYearsDecay);
 
-  // listen when a reconnection (ex. wifi got disconnected) has been made -- refresh to be safe
-  socket?.on("connect", refreshYearsDecay);
+  // listen for photos that have been jogged
+  function receiveRecall({ photoId, ...recall }) {
+    if (!applyRecall({ id: photoId, ...recall })) return;
+
+    refreshDecaySteps();
+  }
+
+  socket?.on("photorecall", receiveRecall);
+  archive.addEventListener("photorecall", (event) => receiveRecall(event.detail));
+
+  // reconnecting in seconds mode should leave the local clock running
+  socket?.on("connect", async () => {
+    if (rate === "y") return refreshDecaySteps();
+
+    const snapshot = await fetchDecaySteps("s").catch(() => null);
+    if (!snapshot) return;
+
+    let hasNewRecall = false;
+    for (const recall of snapshot.recalls) {
+      if (applyRecall(recall)) {
+        hasNewRecall = true;
+      }
+    }
+    if (hasNewRecall) refreshDecaySteps();
+  });
 
   return setPhotosToData;
 }
@@ -430,15 +480,16 @@ function getGalleryPosition(positionsByPhoto) {
   };
 }
 
-async function decayPhoto(data, numSteps, signal, isLive) {
+async function decayPhoto(data, numSteps, recallVersion, signal, isLive) {
   const decayedImage = new Image();
   const photoId = encodeURIComponent(data.archivePhoto.id);
-  decayedImage.src = `./photos/${photoId}/decayedPhoto?step=${numSteps}`;
+  decayedImage.src = `./photos/${photoId}/decayedPhoto?step=${numSteps}&recallVersion=${recallVersion}`;
 
   try {
     await decayedImage.decode();
-  } catch {
+  } catch (error) {
     if (signal.aborted) return;
+    if (recallVersion > 0) throw error;
 
     // standalone gitHub pages can still render in browser
     const canvas = await decay(data.archivePhoto, numSteps);

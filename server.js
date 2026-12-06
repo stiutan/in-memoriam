@@ -10,7 +10,9 @@ import {
   checkPhotoExists,
   getPhotos,
   getPhotoById,
+  getPhotoRecall,
   insertPhoto,
+  savePhotoRecall,
   saveYearsVisit,
   getDecayCheckpoints,
 } from "./db.js";
@@ -186,7 +188,20 @@ app.get("/photos/:id/decayedPhoto", async (req, res) => {
     return res.sendStatus(400);
   }
 
-  const png = await getDecayedPhoto(photo, step, maxEdge);
+  const rawRecallVersion = req.query.recallVersion ?? "0";
+  const recallVersion = Number(rawRecallVersion);
+  if (
+    typeof rawRecallVersion !== "string" ||
+    !/^\d+$/.test(rawRecallVersion) ||
+    !Number.isSafeInteger(recallVersion)
+  ) {
+    return res.sendStatus(400);
+  }
+
+  const recall = recallVersion > 0 ? await getPhotoRecall(id, recallVersion) : null;
+  if (recallVersion > 0 && !recall) return res.sendStatus(404);
+
+  const png = await getDecayedPhoto(photo, step, maxEdge, recall);
   res.type("png").send(png);
 });
 
@@ -206,7 +221,9 @@ app.post("/photos/:id/recall", async (req, res) => {
   const photo = await findArchivePhoto(req.params.id);
   if (!photo) return res.sendStatus(404);
 
-  res.json(await savePhotoRecall(photo.id));
+  const recall = await savePhotoRecall(photo.id);
+  io.emit("photorecall", recall);
+  res.json(recall);
 });
 
 const port = Number(process.env.PORT || 8002);
