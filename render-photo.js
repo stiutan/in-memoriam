@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { addEffects } from "./public/scripts/decays/decay.js";
+import { getCompressionSettings } from "./public/scripts/decays/compression.js";
 import { MAX_PHOTO_EDGE } from "./public/scripts/decays/constants.js";
 import { fitWithinMaxEdge } from "./public/scripts/helpers.js";
 import { readOriginal } from "./photo-storage.js";
@@ -57,8 +58,10 @@ export async function renderPhoto(photo, step, maxEdge = MAX_PHOTO_EDGE, recall)
 }
 
 async function compressOnServer(canvas, amount) {
-  const quality = Math.round(100 * Math.max(0, 1 - amount));
-  const jpeg = await canvas.encode("jpeg", { quality });
+  const { width, height, quality } = getCompressionSettings(canvas, amount);
+  const reduced = createCanvas(width, height);
+  reduced.getContext("2d").drawImage(canvas, 0, 0, width, height);
+  const jpeg = await reduced.encode("jpeg", { quality: Math.round(100 * quality) });
   const image = await loadImage(jpeg);
-  canvas.getContext("2d").drawImage(image, 0, 0);
+  canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
 }

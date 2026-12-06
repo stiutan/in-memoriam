@@ -14,7 +14,7 @@ const effects = {
   blur: (c, p) => blur(c, 3 * addCurve(p, 0.35, 6)),
   expose: (c, p) => expose(c, 0.3 * addCurve(p, 0.35, 2)),
   compress: (c, p, compressCanvas) =>
-    compressCanvas(c, 0.65 * addCurve(p, 0.25, 2.1)),
+    compressCanvas(c, addCurve(p, 0.8, 0.96)),
 };
 
 export async function addEffects(

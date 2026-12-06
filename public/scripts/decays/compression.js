@@ -1,11 +1,25 @@
-const compressionPerStep = 0.75;
+const compressionPerStep = 0.8;
+
+export function getCompressionSettings(canvas, compression) {
+  const amount = Math.min(1, Math.max(0, compression));
+  // Encode fewer pixels so JPEG blocks stay visible when the photo is displayed small.
+  const shrink = 1 + 2.5 * amount;
+  return {
+    width: Math.max(1, Math.round(canvas.width / shrink)),
+    height: Math.max(1, Math.round(canvas.height / shrink)),
+    quality: Math.max(0.01, 1 - amount),
+  };
+}
 
 export async function compress(canvas, compression = compressionPerStep) {
-  const quality = Math.max(0, 1 - compression);
+  const { width, height, quality } = getCompressionSettings(canvas, compression);
+  const reduced = document.createElement("canvas");
+  reduced.width = width;
+  reduced.height = height;
+  reduced.getContext("2d").drawImage(canvas, 0, 0, width, height);
 
-  // encode image to memory at 25% quality
   const jpeg = await new Promise((resolve) => {
-    canvas.toBlob(resolve, "image/jpeg", quality);
+    reduced.toBlob(resolve, "image/jpeg", quality);
   });
 
   if (!jpeg) {
@@ -14,6 +28,6 @@ export async function compress(canvas, compression = compressionPerStep) {
 
   const bitmap = await createImageBitmap(jpeg); // decode jpeg into drawable image
   const ctx = canvas.getContext("2d");
-  ctx.drawImage(bitmap, 0, 0); // copy px to canvas
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
 }

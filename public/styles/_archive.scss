@@ -158,6 +158,12 @@
   font-weight: 500;
 }
 
+.focus-photo-jog-status.is-listening {
+  padding-inline: 4px;
+  background: linear-gradient(#ededed, #ededed) left / var(--jog-progress, 0%) 100% no-repeat;
+  transition: background-size 120ms ease-out;
+}
+
 .focus-photo-jog-status.is-compact {
   font-size: var.$menu-font-size;
   font-weight: 400;

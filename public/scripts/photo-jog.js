@@ -15,6 +15,8 @@ export function setUpPhotoJog(archive, updateLayout) {
   function stopListening() {
     motionWindow?.abort();
     motionWindow = undefined;
+    status.classList.remove("is-listening");
+    status.style.removeProperty("--jog-progress");
     updateButton();
   }
 
@@ -78,6 +80,7 @@ export function setUpPhotoJog(archive, updateLayout) {
 
     motionWindow = new AbortController();
     updateButton();
+    status.classList.add("is-listening");
     showStatus("JOG WITH YOUR DEVICE TO RESTORE THIS MEMORY");
     const { signal } = motionWindow;
     try {
@@ -97,7 +100,12 @@ export function setUpPhotoJog(archive, updateLayout) {
     if (signal.aborted) return;
     const detectShake = createShakeDetector();
     const onMotion = (event) => {
-      if (detectShake(event)) {
+      const peakCount = detectShake(event);
+      status.style.setProperty(
+        "--jog-progress",
+        `${(peakCount / requiredPeaks) * 100}%`,
+      );
+      if (peakCount === requiredPeaks) {
         restore(photo);
       }
     };
@@ -142,6 +150,7 @@ export function setUpPhotoJog(archive, updateLayout) {
 const minAcceleration = 11;
 const minimumGap = 70;
 const maximumGap = 650;
+const requiredPeaks = 3;
 
 function readAxes(acceleration) {
   if (!acceleration) return null;
@@ -155,10 +164,15 @@ function createShakeDetector() {
   let peakCount = 0;
 
   return function detectShake(event, time = performance.now()) {
+    if (previousPeak && time - previousPeak.time > maximumGap) {
+      previousPeak = undefined;
+      peakCount = 0;
+    }
+
     let acceleration = readAxes(event.acceleration);
     if (!acceleration) {
       const sample = readAxes(event.accelerationIncludingGravity);
-      if (!sample) return false;
+      if (!sample) return peakCount;
       gravity ??= sample.slice();
       acceleration = sample.map((value, index) => {
         const change = value - gravity[index];
@@ -168,14 +182,14 @@ function createShakeDetector() {
     }
 
     const magnitude = Math.hypot(...acceleration);
-    if (magnitude < minAcceleration) return false;
+    if (magnitude < minAcceleration) return peakCount;
     const direction = acceleration.map((value) => value / magnitude);
-    if (!previousPeak || time - previousPeak.time > maximumGap) {
+    if (!previousPeak) {
       previousPeak = { time, direction };
       peakCount = 1;
-      return false;
+      return peakCount;
     }
-    if (time - previousPeak.time < minimumGap) return false;
+    if (time - previousPeak.time < minimumGap) return peakCount;
 
     const alignment = direction.reduce(
       (sum, value, index) => sum + value * previousPeak.direction[index],
@@ -183,7 +197,7 @@ function createShakeDetector() {
     );
     previousPeak = { time, direction };
     peakCount = alignment < -0.25 ? peakCount + 1 : 1;
-    return peakCount >= 3;
+    return peakCount;
   };
 }
 

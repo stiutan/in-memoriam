@@ -355,6 +355,12 @@ function setUpPhotoDecay(archive) {
 
     snapshot.recalls?.forEach(applyRecall);
     stepsById = snapshot.stepsById;
+
+    // Focus can move the photo before the visibility observer catches up.
+    const focusedPhoto = archive.querySelector(".archive-photos > img.is-selected");
+    if (focusedPhoto) {
+      updatePhoto(focusedPhoto, isLive);
+    }
     visiblePhotos.forEach((photo) => updatePhoto(photo, isLive));
 
     if (snapshot.nextStepInMs !== null) {
@@ -484,6 +490,13 @@ async function decayPhoto(data, numSteps, recallVersion, signal, isLive) {
   const decayedImage = new Image();
   const photoId = encodeURIComponent(data.archivePhoto.id);
   decayedImage.src = `./photos/${photoId}/decayedPhoto?step=${numSteps}&recallVersion=${recallVersion}`;
+  const focusedPhoto = data.elements.find((photo) =>
+    photo.classList.contains("is-selected") && photo.hasAttribute("src"),
+  );
+  const focusedRecall =
+    focusedPhoto && recallVersion > 0 && numSteps === 0
+      ? loadFocusedPhotoSource(decayedImage.src)
+      : undefined;
 
   try {
     await decayedImage.decode();
@@ -501,27 +514,15 @@ async function decayPhoto(data, numSteps, recallVersion, signal, isLive) {
 
   const isFirstReveal = !data.elements[0].hasAttribute("src");
   if (!isFirstReveal) {
-    const focusedPhoto = data.elements.find((photo) =>
-      photo.classList.contains("is-selected"),
-    );
-    const nextFocusSrc = focusedPhoto
-      ? await loadFocusedPhotoSource(decayedImage.src)
-      : undefined;
-    if (signal.aborted) return;
-
+    // For a jog, fade the focused image directly to the decoded full-size recall.
     await Promise.all(
-      data.elements.map((photo) => {
+      data.elements.map(async (photo) => {
         const focusSrc =
-          photo === focusedPhoto && photo.classList.contains("is-selected")
-            ? nextFocusSrc
-            : undefined;
-        return crossfadePhoto(
-          photo,
-          decayedImage.src,
-          numSteps,
-          signal,
-          focusSrc,
-          isLive,
+          photo === focusedPhoto && focusedRecall ? await focusedRecall : undefined;
+        if (signal.aborted) return;
+
+        await crossfadePhoto(
+          photo, decayedImage.src, numSteps, signal, isLive, focusSrc,
         );
       }),
     );
@@ -543,8 +544,8 @@ async function crossfadePhoto(
   thumbnailSrc,
   numSteps,
   signal,
-  focusSrc,
   isLive,
+  focusSrc,
 ) {
   const layer = document.createElement("span");
   layer.className = "photo-crossfade";
@@ -589,12 +590,12 @@ async function crossfadePhoto(
 function setDisplayedPhotoSource(photo, thumbnailSrc, numSteps, focusSrc) {
   const isFocused = photo.classList.contains("is-selected");
   photo.src = thumbnailSrc;
-  photo.dataset.decayStep = String(numSteps);
   if (isFocused && focusSrc) {
     photo.srcset = focusSrc;
   } else {
     photo.removeAttribute("srcset");
   }
+  photo.dataset.decayStep = String(numSteps);
   if (isFocused) {
     photo.dispatchEvent(new Event("photosourcechange", { bubbles: true }));
   }
