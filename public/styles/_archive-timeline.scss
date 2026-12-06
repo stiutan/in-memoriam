@@ -73,9 +73,9 @@
     }
 
     .timeline-date {
-      top: var(--timeline-line-position, 50%);
-      right: var.$title-and-menu-padding-left-right;
-      translate: 0 -50%;
+      top: var.$title-and-menu-padding-top-bottom + var.$title-line-height + 4px;
+      left: var.$title-and-menu-padding-left-right;
+      font-size: calc(var(--font-size-base) - 2px);
     }
   }
 }

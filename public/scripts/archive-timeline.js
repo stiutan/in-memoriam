@@ -127,6 +127,7 @@ export function setUpTimelineLine(archivePhotos) {
   landscape.addEventListener("change", centerLine);
   archive.addEventListener("viewready", centerLine);
   archive.addEventListener("photocatalogchange", updateLine);
+  archive.addEventListener("archivezoomchange", updateLine);
 }
 
 function setUpTimelineEntryFade(archive, content, getTimelinePhotos, elements) {
@@ -207,6 +208,7 @@ function setUpTimelineEntryFade(archive, content, getTimelinePhotos, elements) {
   });
 
   archive.addEventListener("photorendered", scheduleCheck);
+  archive.addEventListener("archivezoomchange", scheduleCheck);
   content.addEventListener("scroll", scheduleCheck, { passive: true });
   content.addEventListener("click", scheduleCheck);
   window.addEventListener("resize", scheduleCheck);

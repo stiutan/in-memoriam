@@ -59,7 +59,7 @@ export function setUpPhotos(archivePhotos) {
     positionsByPhoto.set(archivePhoto, position);
   }
 
-  const setPhotosToData = setUpPhotoDecay(archive);
+  const setPhotosToData = setUpPhotoDecay(archive, positionsByPhoto);
 
   // update gallery dimensions and align each photo with the new origin
   function updateGalleryBounds() {
@@ -218,7 +218,7 @@ function getGalleryImgPosition(image, numImages, positionsByPhoto) {
   }
 }
 
-function setUpPhotoDecay(archive) {
+function setUpPhotoDecay(archive, positionsByPhoto) {
   const selectedRate = archive.querySelector("[data-rate].is-selected");
   const recallVersionsById = new Map();
 
@@ -230,6 +230,10 @@ function setUpPhotoDecay(archive) {
   const photosToData = new Map();
   const visiblePhotos = new Set();
   const secondsVisits = new Map();
+  const introQueue = [];
+  const introLoadLimit = 2;
+  let introLoads = 0;
+  let introQueueSorted = false;
 
   function applyRecall({ id, recallVersion, restoredAt }) {
     const version = Number(recallVersion);
@@ -241,7 +245,7 @@ function setUpPhotoDecay(archive) {
   }
 
   // check if steps have increased based on time, update images as needed
-  const updatePhoto = (photo, isLive = false) => {
+  const updatePhoto = (photo, isLive = false, inBackground = false) => {
     const data = photosToData.get(photo);
 
     if (stepsById === null) {
@@ -262,7 +266,9 @@ function setUpPhotoDecay(archive) {
       delete element.dataset.renderFailed;
     }
 
-    decayPhoto(data, numSteps, recallVersion, controller.signal, isLive)
+    return decayPhoto(
+      data, numSteps, recallVersion, controller.signal, isLive, inBackground,
+    )
       .catch((error) => {
         if (controller.signal.aborted) return;
 
@@ -275,6 +281,36 @@ function setUpPhotoDecay(archive) {
       .finally(() => archive.dispatchEvent(new Event("photorendered")));
   };
 
+  function preloadIntroPhotos() {
+    if (stepsById === null || archive.classList.contains("is-active")) return;
+
+    if (!introQueueSorted) {
+      const { left, top, width, height } = getGalleryPosition(positionsByPhoto);
+      const centerX = left + width / 2;
+      const centerY = top + height / 2;
+      const distanceFromCenter = (photo) => {
+        const position = positionsByPhoto.get(photosToData.get(photo).archivePhoto);
+        return Math.hypot(
+          position.x + position.width / 2 - centerX,
+          position.y + position.height / 2 - centerY,
+        );
+      };
+      introQueue.sort((a, b) => distanceFromCenter(a) - distanceFromCenter(b));
+      introQueueSorted = true;
+    }
+
+    while (introLoads < introLoadLimit && introQueue.length) {
+      const loading = updatePhoto(introQueue.shift(), false, true);
+      if (!loading) continue;
+
+      introLoads++;
+      loading.finally(() => {
+        introLoads--;
+        preloadIntroPhotos();
+      });
+    }
+  }
+
   // check which photos are on screen
   const observer = new IntersectionObserver((entries) => {
     for (const entry of entries) {
@@ -282,7 +318,9 @@ function setUpPhotoDecay(archive) {
 
       if (entry.isIntersecting) {
         visiblePhotos.add(photo);
-        updatePhoto(photo);
+        if (archive.classList.contains("is-active")) {
+          updatePhoto(photo);
+        }
       } else {
         visiblePhotos.delete(photo);
       }
@@ -297,6 +335,9 @@ function setUpPhotoDecay(archive) {
     data.elements.push(photo);
 
     photosToData.set(photo, data);
+    if (data.elements.length === 1) {
+      introQueue.push(photo);
+    }
     observer.observe(photo);
   };
 
@@ -361,7 +402,11 @@ function setUpPhotoDecay(archive) {
     if (focusedPhoto) {
       updatePhoto(focusedPhoto, isLive);
     }
-    visiblePhotos.forEach((photo) => updatePhoto(photo, isLive));
+    if (archive.classList.contains("is-active")) {
+      visiblePhotos.forEach((photo) => updatePhoto(photo, isLive));
+    } else {
+      preloadIntroPhotos();
+    }
 
     if (snapshot.nextStepInMs !== null) {
       // browser timers can only wait about 24.9 days at once
@@ -486,8 +531,11 @@ function getGalleryPosition(positionsByPhoto) {
   };
 }
 
-async function decayPhoto(data, numSteps, recallVersion, signal, isLive) {
+async function decayPhoto(data, numSteps, recallVersion, signal, isLive, inBackground) {
   const decayedImage = new Image();
+  if (inBackground) {
+    decayedImage.fetchPriority = "low";
+  }
   const photoId = encodeURIComponent(data.archivePhoto.id);
   decayedImage.src = `./photos/${photoId}/decayedPhoto?step=${numSteps}&recallVersion=${recallVersion}`;
   const focusedPhoto = data.elements.find((photo) =>

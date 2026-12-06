@@ -2,16 +2,16 @@
 
 .archive-container:has([data-view="gallery"].is-selected) {
   .archive-content {
-    touch-action: pinch-zoom;
+    touch-action: none;
   }
 
   .archive-photos {
     --scaled-gallery-width: calc(
-      var(--gallery-width) * var(--archive-images-scale) + #{2 *
+      var(--gallery-width) * var(--archive-browse-scale) + #{2 *
         var.$gallery-padding}
     );
     --scaled-gallery-height: calc(
-      var(--gallery-height) * var(--archive-images-scale) + #{2 *
+      var(--gallery-height) * var(--archive-browse-scale) + #{2 *
         var.$gallery-padding}
     );
     position: relative;
@@ -22,12 +22,12 @@
     :is(img, .photo-crossfade) {
       position: absolute;
       left: calc(
-        var(--gallery-photo-x) * var(--archive-images-scale) +
+        var(--gallery-photo-x) * var(--archive-browse-scale) +
           var.$gallery-padding + var(--scaled-gallery-width) *
           var(--gallery-repeat-x, 0)
       );
       top: calc(
-        var(--gallery-photo-y) * var(--archive-images-scale) +
+        var(--gallery-photo-y) * var(--archive-browse-scale) +
           var.$gallery-padding + var(--scaled-gallery-height) *
           var(--gallery-repeat-y, 0)
       );

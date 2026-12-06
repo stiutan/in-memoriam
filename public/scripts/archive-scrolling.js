@@ -1,4 +1,5 @@
 import { isMousePointer } from "./helpers.js";
+import { setUpArchiveZoom } from "./archive-zoom.js";
 
 export function setUpArchiveScrolling({
   clearPhotoFocus,
@@ -162,7 +163,7 @@ export function setUpArchiveScrolling({
   content.addEventListener(
     "wheel",
     (event) => {
-      if (!isArchiveActive() || event.ctrlKey) return;
+      if (!isArchiveActive() || event.metaKey || event.ctrlKey) return;
       if (!event.cancelable) {
         stopScrollAnimation();
         return;
@@ -238,6 +239,16 @@ export function setUpArchiveScrolling({
   content.addEventListener("pointerleave", (event) => {
     if (!content.hasPointerCapture(event.pointerId)) {
       endDrag(event);
+    }
+  });
+
+  setUpArchiveZoom(content, isGalleryViewSelected, landscape, () => {
+    stopScrollAnimation();
+    const pointerId = drag?.id;
+    drag = null;
+    content.classList.remove("is-dragging");
+    if (pointerId !== undefined && content.hasPointerCapture(pointerId)) {
+      content.releasePointerCapture(pointerId);
     }
   });
 }

@@ -204,6 +204,7 @@
 }
 .archive-container {
   --archive-images-scale: 1;
+  --archive-browse-scale: calc(var(--archive-images-scale) * var(--archive-zoom, 1));
   position: relative;
   height: 100dvh;
   min-width: 0;
@@ -248,10 +249,10 @@
 }
 .archive-photos :is(img, .photo-crossfade) {
   --scaled-photo-width: calc(
-    var(--archive-photo-width) * var(--archive-images-scale)
+    var(--archive-photo-width) * var(--archive-browse-scale)
   );
   --scaled-photo-height: calc(
-    var(--archive-photo-height) * var(--archive-images-scale)
+    var(--archive-photo-height) * var(--archive-browse-scale)
   );
   display: block;
   flex: none;
@@ -357,9 +358,9 @@
     height: 1px;
   }
   .archive-container:has([data-view=timeline].is-selected) .timeline-date {
-    top: var(--timeline-line-position, 50%);
-    right: 16px;
-    translate: 0 -50%;
+    top: 32px;
+    left: 16px;
+    font-size: calc(var(--font-size-base) - 2px);
   }
 }
 
@@ -374,14 +375,14 @@
 }
 
 .archive-container:has([data-view=gallery].is-selected) .archive-content {
-  touch-action: pinch-zoom;
+  touch-action: none;
 }
 .archive-container:has([data-view=gallery].is-selected) .archive-photos {
   --scaled-gallery-width: calc(
-    var(--gallery-width) * var(--archive-images-scale) + 30px
+    var(--gallery-width) * var(--archive-browse-scale) + 30px
   );
   --scaled-gallery-height: calc(
-    var(--gallery-height) * var(--archive-images-scale) + 30px
+    var(--gallery-height) * var(--archive-browse-scale) + 30px
   );
   position: relative;
   display: block;
@@ -390,8 +391,8 @@
 }
 .archive-container:has([data-view=gallery].is-selected) .archive-photos :is(img, .photo-crossfade) {
   position: absolute;
-  left: calc(var(--gallery-photo-x) * var(--archive-images-scale) + 15px + var(--scaled-gallery-width) * var(--gallery-repeat-x, 0));
-  top: calc(var(--gallery-photo-y) * var(--archive-images-scale) + 15px + var(--scaled-gallery-height) * var(--gallery-repeat-y, 0));
+  left: calc(var(--gallery-photo-x) * var(--archive-browse-scale) + 15px + var(--scaled-gallery-width) * var(--gallery-repeat-x, 0));
+  top: calc(var(--gallery-photo-y) * var(--archive-browse-scale) + 15px + var(--scaled-gallery-height) * var(--gallery-repeat-y, 0));
 }
 .archive-container:has([data-view=gallery].is-selected) .archive-photos:not(:has(> img.is-selected)) :is(img, .photo-crossfade) {
   translate: calc(var(--scaled-photo-width) * var(--gallery-parallax-x, 0)) calc(var(--scaled-photo-height) * var(--gallery-parallax-y, 0));
@@ -922,6 +923,52 @@ body {
 
 .focus-photo-jog-status:empty {
   display: none;
+}
+
+
+.archive-zoom {
+  display: none;
+  position: absolute;
+  bottom: 12px;
+  right: 16px;
+  z-index: 1;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--font-size-base);
+  background: white;
+}
+
+.archive-container.is-active:not(:has(img.is-selected, .preview-photo-container[open])) > .archive-zoom {
+  display: flex;
+}
+
+.archive-zoom button {
+  padding: 4px;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.archive-zoom button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.archive-zoom span {
+  min-width: 8ch;
+  text-align: center;
+}
+
+.archive-container:has([data-view="timeline"].is-selected) .archive-content {
+  touch-action: pan-y;
+}
+
+@media (orientation: landscape) {
+  .archive-container:has([data-view="timeline"].is-selected) .archive-content {
+    touch-action: pan-x;
+  }
 }
 
 /*# sourceMappingURL=style.css.map */
