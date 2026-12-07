@@ -3,6 +3,9 @@ import { getPhotoDecaySchedule } from "./decays/decay-clock.js";
 import { VISIT_UNDO_CHANCE } from "./decays/constants.js";
 
 export async function loadFocusedPhotoSource(thumbnailSrc) {
+  // Keep the same decoded image in browse and focus on phones.
+  if (window.matchMedia("(pointer: coarse)").matches) return;
+
   const url = new URL(thumbnailSrc);
   if (
     !url.pathname.endsWith("/decayedPhoto") ||
@@ -424,14 +427,18 @@ function setUpPhotoDecay(archive, positionsByPhoto) {
 
   archive.addEventListener("photovisit", async (event) => {
     const photo = event.target;
+    const { visitId } = event.detail;
     const data = photosToData.get(photo);
     if (!data) return;
 
     const reportVisit = (previousStep, step) => {
-      photo.dispatchEvent(new CustomEvent("photovisitcomplete", {
-        bubbles: true,
-        detail: { previousStep, step },
-      }));
+      // Local visits can finish before focus has prepared its layout.
+      queueMicrotask(() => {
+        photo.dispatchEvent(new CustomEvent("photovisitcomplete", {
+          bubbles: true,
+          detail: { visitId, previousStep, step },
+        }));
+      });
     };
 
     const { id, timestamp } = data.archivePhoto;
@@ -449,7 +456,7 @@ function setUpPhotoDecay(archive, positionsByPhoto) {
         visitedAt: now,
         step: nextStep,
       });
-      refreshDecaySteps();
+      queueMicrotask(() => refreshDecaySteps());
       reportVisit(step, nextStep);
       return;
     }
@@ -463,9 +470,12 @@ function setUpPhotoDecay(archive, positionsByPhoto) {
       if (rate === "y") {
         refreshDecaySteps();
         reportVisit(previousStep, step);
+      } else {
+        reportVisit();
       }
     } catch (error) {
       console.error(error);
+      reportVisit();
     }
   });
 

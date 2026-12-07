@@ -253,11 +253,15 @@ function setUpPhotoFocus(archivePhotos, resetParallax) {
 
     deselectPhoto();
     photo.classList.add("is-selected");
+    const visitId = jog.beginVisit();
+
+    photo.dispatchEvent(new CustomEvent("photovisit", {
+      bubbles: true,
+      detail: { visitId },
+    }));
 
     resetParallax();
     showFocusedPhoto(photo);
-
-    photo.dispatchEvent(new Event("photovisit", { bubbles: true }));
   });
 
   content.addEventListener("wheel", clearPhotoFocus, { passive: true });

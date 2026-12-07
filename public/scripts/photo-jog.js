@@ -4,12 +4,21 @@ export function setUpPhotoJog(archive, updateLayout) {
   const status = controls.querySelector(".focus-photo-jog-status");
   let motionWindow;
   let pendingRecall;
+  let activeVisit;
+  let visitStep;
   const selectedPhoto = () =>
     archive.querySelector(".archive-photos > img.is-selected");
 
   function updateButton() {
-    button.hidden =
-      Boolean(motionWindow) || selectedPhoto()?.dataset.decayStep === "0";
+    const displayedStep = Number(selectedPhoto()?.dataset.decayStep);
+    button.hidden = Boolean(motionWindow) || !(visitStep > 0 && displayedStep > 0);
+  }
+
+  function beginVisit() {
+    activeVisit = Symbol();
+    visitStep = undefined;
+    updateButton();
+    return activeVisit;
   }
 
   function stopListening() {
@@ -27,6 +36,8 @@ export function setUpPhotoJog(archive, updateLayout) {
   }
 
   function clear() {
+    activeVisit = undefined;
+    visitStep = undefined;
     stopListening();
     pendingRecall = undefined;
     button.disabled = false;
@@ -98,37 +109,64 @@ export function setUpPhotoJog(archive, updateLayout) {
     }
 
     if (signal.aborted) return;
-    const detectShake = createShakeDetector();
+    const detectPeak = createShakeDetector();
+    let progress = 0;
+    let lastPeakAt = -Infinity;
+    const showProgress = () => {
+      status.style.setProperty("--jog-progress", `${(progress / requiredPeaks) * 100}%`);
+    };
+
     const onMotion = (event) => {
-      const peakCount = detectShake(event);
-      status.style.setProperty(
-        "--jog-progress",
-        `${(peakCount / requiredPeaks) * 100}%`,
-      );
-      if (peakCount === requiredPeaks) {
+      const now = performance.now();
+      if (!detectPeak(event, now)) return;
+
+      lastPeakAt = now;
+      progress = Math.min(requiredPeaks, progress + 1);
+      showProgress();
+      if (progress === requiredPeaks) {
         restore(photo);
       }
     };
     window.addEventListener("devicemotion", onMotion, { signal });
 
+    const drain = setInterval(() => {
+      if (progress === 0 || performance.now() - lastPeakAt < maximumGap) return;
+
+      progress = Math.max(0, progress - 0.25);
+      showProgress();
+    }, 80);
     const timeout = setTimeout(() => {
       stopListening();
       showStatus("No shake detected. Try again.", true);
-    }, 10_000);
-    signal.addEventListener("abort", () => clearTimeout(timeout), { once: true });
+    }, 15_000);
+    signal.addEventListener("abort", () => {
+      clearTimeout(timeout);
+      clearInterval(drain);
+    }, { once: true });
   });
 
   archive.addEventListener("photovisitcomplete", (event) => {
     if (event.target !== selectedPhoto() || motionWindow || pendingRecall ||
         status.textContent.startsWith("JOGGED:")) return;
 
-    const { previousStep, step } = event.detail;
+    const { visitId, previousStep, step } = event.detail;
+    if (visitId !== activeVisit) return;
+
+    visitStep = step;
+    updateButton();
+    if (step === undefined) {
+      showStatus("Could not confirm visit.", true);
+      return;
+    }
     showStatus(`VISITED: Step ${previousStep} -> ${step}.`, true);
   });
 
   archive.addEventListener("photosourcechange", (event) => {
     if (event.target !== selectedPhoto()) return;
 
+    if (visitStep !== undefined) {
+      visitStep = Number(event.target.dataset.decayStep);
+    }
     if (motionWindow && event.target.dataset.decayStep === "0") {
       stopListening();
       showStatus("");
@@ -144,13 +182,13 @@ export function setUpPhotoJog(archive, updateLayout) {
 
   window.addEventListener("pagehide", clear);
 
-  return { clear, updateButton };
+  return { beginVisit, clear, updateButton };
 }
 
 const minAcceleration = 11;
 const minimumGap = 70;
 const maximumGap = 650;
-const requiredPeaks = 3;
+const requiredPeaks = 10;
 
 function readAxes(acceleration) {
   if (!acceleration) return null;
@@ -161,18 +199,16 @@ function readAxes(acceleration) {
 function createShakeDetector() {
   let gravity;
   let previousPeak;
-  let peakCount = 0;
 
   return function detectShake(event, time = performance.now()) {
     if (previousPeak && time - previousPeak.time > maximumGap) {
       previousPeak = undefined;
-      peakCount = 0;
     }
 
     let acceleration = readAxes(event.acceleration);
     if (!acceleration) {
       const sample = readAxes(event.accelerationIncludingGravity);
-      if (!sample) return peakCount;
+      if (!sample) return false;
       gravity ??= sample.slice();
       acceleration = sample.map((value, index) => {
         const change = value - gravity[index];
@@ -182,22 +218,22 @@ function createShakeDetector() {
     }
 
     const magnitude = Math.hypot(...acceleration);
-    if (magnitude < minAcceleration) return peakCount;
+    if (magnitude < minAcceleration) return false;
     const direction = acceleration.map((value) => value / magnitude);
     if (!previousPeak) {
       previousPeak = { time, direction };
-      peakCount = 1;
-      return peakCount;
+      return true;
     }
-    if (time - previousPeak.time < minimumGap) return peakCount;
+    if (time - previousPeak.time < minimumGap) return false;
 
     const alignment = direction.reduce(
       (sum, value, index) => sum + value * previousPeak.direction[index],
       0,
     );
+    if (alignment >= -0.25) return false;
+
     previousPeak = { time, direction };
-    peakCount = alignment < -0.25 ? peakCount + 1 : 1;
-    return peakCount;
+    return true;
   };
 }
 

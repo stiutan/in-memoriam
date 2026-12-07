@@ -891,6 +891,21 @@ body {
   }
 }
 
+@media (pointer: coarse) {
+  .focus-photo-details.is-visible + .focus-photo-jog .focus-photo-jog-motion:not([hidden]) {
+    animation: jog-fade-in 180ms ease-out both;
+  }
+}
+
+@keyframes jog-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 .focus-photo-jog button {
   border: 0;
   padding: 0;
@@ -925,41 +940,6 @@ body {
   display: none;
 }
 
-
-.archive-zoom {
-  display: none;
-  position: absolute;
-  bottom: 12px;
-  right: 16px;
-  z-index: 1;
-  align-items: center;
-  gap: 8px;
-  font-size: var(--font-size-base);
-  background: white;
-}
-
-.archive-container.is-active:not(:has(img.is-selected, .preview-photo-container[open])) > .archive-zoom {
-  display: flex;
-}
-
-.archive-zoom button {
-  padding: 4px;
-  border: 0;
-  color: inherit;
-  background: transparent;
-  font: inherit;
-  cursor: pointer;
-}
-
-.archive-zoom button:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-.archive-zoom span {
-  min-width: 8ch;
-  text-align: center;
-}
 
 .archive-container:has([data-view="timeline"].is-selected) .archive-content {
   touch-action: pan-y;

@@ -1,18 +1,10 @@
-const zoomLevels = [
-  { label: "overview", scale: 0.6 },
-  { label: "browse", scale: 1 },
-  { label: "closer", scale: 1.5 },
-];
+const zoomLevels = [0.6, 1, 1.5];
 
 export function setUpArchiveZoom(content, isGalleryViewSelected, landscape, stopPanning) {
   const archive = content.closest(".archive-container");
   const photos = content.querySelector(".archive-photos");
-  const controls = archive.querySelector(".archive-zoom");
-  const zoomOut = controls.querySelector('[data-zoom="-1"]');
-  const zoomIn = controls.querySelector('[data-zoom="1"]');
-  const label = controls.querySelector("span");
   let level = 1;
-  let currentScale = zoomLevels[level].scale;
+  let currentScale = zoomLevels[level];
   let zoomFrame;
   let finishZoom;
   let lastWheelZoom = -Infinity;
@@ -41,10 +33,7 @@ export function setUpArchiveZoom(content, isGalleryViewSelected, landscape, stop
     const startTime = performance.now();
     const duration = 320;
     level = next;
-    const { scale, label: name } = zoomLevels[level];
-    label.textContent = name;
-    zoomOut.disabled = level === 0;
-    zoomIn.disabled = level === zoomLevels.length - 1;
+    const scale = zoomLevels[level];
 
     function animate(now) {
       const progress = Math.min(1, (now - startTime) / duration);
@@ -74,8 +63,6 @@ export function setUpArchiveZoom(content, isGalleryViewSelected, landscape, stop
     zoomFrame = requestAnimationFrame(animate);
   }
 
-  zoomOut.addEventListener("click", () => changeZoom(-1));
-  zoomIn.addEventListener("click", () => changeZoom(1));
   content.addEventListener("pointerdown", () => finishZoom?.(), { capture: true });
   content.addEventListener("wheel", (event) => {
     if (!event.metaKey && !event.ctrlKey) {
