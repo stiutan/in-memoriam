@@ -46,7 +46,6 @@ export function setUpPhotoJog(archive, updateLayout) {
   }
 
   async function restore(photo) {
-    const previousStep = photo.dataset.decayStep;
     stopListening();
     const request = Symbol();
     pendingRecall = request;
@@ -63,8 +62,7 @@ export function setUpPhotoJog(archive, updateLayout) {
       const recall = await response.json();
       archive.dispatchEvent(new CustomEvent("photorecall", { detail: recall }));
       if (pendingRecall === request) {
-        const effect = recall.useDatamosh ? "Datamoshed." : "No effect.";
-        showStatus(`JOGGED: Step ${previousStep} -> 0. ${effect}`, true);
+        showStatus("");
       }
     } catch (error) {
       console.error("Could not jog memory", error);
@@ -146,8 +144,7 @@ export function setUpPhotoJog(archive, updateLayout) {
   });
 
   archive.addEventListener("photovisitcomplete", (event) => {
-    if (event.target !== selectedPhoto() || motionWindow || pendingRecall ||
-        status.textContent.startsWith("JOGGED:")) return;
+    if (event.target !== selectedPhoto() || motionWindow || pendingRecall) return;
 
     const { visitId, previousStep, step } = event.detail;
     if (visitId !== activeVisit) return;

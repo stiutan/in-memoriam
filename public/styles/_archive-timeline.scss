@@ -61,10 +61,20 @@
 
   @media (orientation: portrait) {
     .archive-photos {
-      padding: 50dvh var.$title-and-menu-padding-left-right;
+      --timeline-date-gutter: 72px;
+      padding: 50dvh var(--timeline-date-gutter) 50dvh var.$title-and-menu-padding-left-right;
       flex-direction: column;
-      align-items: center;
+      align-items: flex-end;
       width: 100%;
+
+      > :is(img, .photo-crossfade) {
+        width: min(
+          var(--scaled-photo-width),
+          calc(100dvw - var(--timeline-date-gutter) - #{var.$title-and-menu-padding-left-right})
+        );
+        height: auto;
+        aspect-ratio: var(--archive-photo-aspect);
+      }
     }
 
     .timeline-line {
@@ -73,8 +83,8 @@
     }
 
     .timeline-date {
-      top: var.$title-and-menu-padding-top-bottom + var.$title-line-height + 4px;
-      left: var.$title-and-menu-padding-left-right;
+      top: calc(var(--timeline-line-position, 50%) + 2px);
+      right: 8px;
       font-size: calc(var(--font-size-base) - 2px);
     }
   }

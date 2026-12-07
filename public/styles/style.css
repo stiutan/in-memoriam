@@ -348,18 +348,24 @@
 }
 @media (orientation: portrait) {
   .archive-container:has([data-view=timeline].is-selected) .archive-photos {
-    padding: 50dvh 16px;
+    --timeline-date-gutter: 72px;
+    padding: 50dvh var(--timeline-date-gutter) 50dvh 16px;
     flex-direction: column;
-    align-items: center;
+    align-items: flex-end;
     width: 100%;
+  }
+  .archive-container:has([data-view=timeline].is-selected) .archive-photos > :is(img, .photo-crossfade) {
+    width: min(var(--scaled-photo-width), 100dvw - var(--timeline-date-gutter) - 16px);
+    height: auto;
+    aspect-ratio: var(--archive-photo-aspect);
   }
   .archive-container:has([data-view=timeline].is-selected) .timeline-line {
     inset: var(--timeline-line-position, 50%) 0 auto;
     height: 1px;
   }
   .archive-container:has([data-view=timeline].is-selected) .timeline-date {
-    top: 32px;
-    left: 16px;
+    top: calc(var(--timeline-line-position, 50%) + 2px);
+    right: 8px;
     font-size: calc(var(--font-size-base) - 2px);
   }
 }

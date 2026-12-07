@@ -92,6 +92,7 @@ export function setUpPhotos(archivePhotos) {
 
     photo.style.setProperty("--archive-photo-width", `${photoWidth}px`);
     photo.style.setProperty("--archive-photo-height", `${photoHeight}px`);
+    photo.style.setProperty("--archive-photo-aspect", photoWidth / photoHeight);
 
     photos.insertBefore(photo, before);
     setPhotosToData(photo, data);
