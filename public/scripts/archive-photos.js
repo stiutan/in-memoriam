@@ -1,10 +1,14 @@
-import { decay, getNumSteps } from "./decays/decay.js";
+import { decay, getNumSteps, hasCompression } from "./decays/decay.js";
 import { getPhotoDecaySchedule } from "./decays/decay-clock.js";
 import { VISIT_UNDO_CHANCE } from "./decays/constants.js";
 
-export async function loadFocusedPhotoSource(thumbnailSrc) {
+function usesMobilePhotoRendering() {
+  return window.matchMedia("(pointer: coarse), (max-width: 600px)").matches;
+}
+
+export async function loadFocusedPhotoSource(thumbnailSrc, photoId) {
   // Keep the same decoded image in browse and focus on phones.
-  if (window.matchMedia("(pointer: coarse)").matches) return;
+  if (usesMobilePhotoRendering()) return;
 
   const url = new URL(thumbnailSrc);
   if (
@@ -13,8 +17,10 @@ export async function loadFocusedPhotoSource(thumbnailSrc) {
   ) {
     return;
   }
+  if (hasCompression(photoId, Number(url.searchParams.get("step")))) return;
 
   url.searchParams.set("size", "focus");
+  url.searchParams.delete("priority");
   const image = new Image();
   image.src = url.href;
 
@@ -26,7 +32,7 @@ export async function loadFocusedPhotoSource(thumbnailSrc) {
   }
 }
 
-async function fetchDecaySteps(rate) {
+export async function fetchDecaySteps(rate) {
   const res = await fetch(`./decay-steps?rate=${rate}`);
   if (!res.ok) {
     throw new Error(`Could not load decay steps (${res.status})`);
@@ -40,7 +46,7 @@ async function fetchDecaySteps(rate) {
   };
 }
 
-export function setUpPhotos(archivePhotos) {
+export function setUpPhotos(archivePhotos, initialYearsSteps) {
   if (archivePhotos.length === 0) return;
 
   const archive = document.querySelector(".archive-container");
@@ -62,7 +68,7 @@ export function setUpPhotos(archivePhotos) {
     positionsByPhoto.set(archivePhoto, position);
   }
 
-  const setPhotosToData = setUpPhotoDecay(archive, positionsByPhoto);
+  const setPhotosToData = setUpPhotoDecay(archive, positionsByPhoto, initialYearsSteps);
 
   // update gallery dimensions and align each photo with the new origin
   function updateGalleryBounds() {
@@ -222,7 +228,7 @@ function getGalleryImgPosition(image, numImages, positionsByPhoto) {
   }
 }
 
-function setUpPhotoDecay(archive, positionsByPhoto) {
+function setUpPhotoDecay(archive, positionsByPhoto, initialYearsSteps) {
   const selectedRate = archive.querySelector("[data-rate].is-selected");
   const recallVersionsById = new Map();
 
@@ -381,7 +387,7 @@ function setUpPhotoDecay(archive, positionsByPhoto) {
   }
 
   // update photo steps and schedule the next change
-  async function refreshDecaySteps(isLive = false) {
+  async function refreshDecaySteps(isLive = false, initialSnapshot) {
     // cancel old sched when rate changes
     clearTimeout(decayTimer);
 
@@ -390,10 +396,8 @@ function setUpPhotoDecay(archive, positionsByPhoto) {
 
     const snapshot =
       rate === "y"
-        ? await fetchDecaySteps(rate).catch(() => ({
-            stepsById: new Map(),
-            nextStepInMs: null,
-          }))
+        ? (await (initialSnapshot ?? fetchDecaySteps(rate)).catch(() => null)) ??
+          { stepsById: new Map(), nextStepInMs: null }
         : getSecondsSnapshot();
 
     if (requestId !== latestStepRequest) return; // in case rate was toggled quickly
@@ -481,7 +485,7 @@ function setUpPhotoDecay(archive, positionsByPhoto) {
   });
 
   // wait until the photo setup has registered the initial catalog
-  queueMicrotask(() => refreshDecaySteps());
+  queueMicrotask(() => refreshDecaySteps(false, initialYearsSteps));
 
   const socket = window.io?.();
 
@@ -548,13 +552,18 @@ async function decayPhoto(data, numSteps, recallVersion, signal, isLive, inBackg
     decayedImage.fetchPriority = "low";
   }
   const photoId = encodeURIComponent(data.archivePhoto.id);
-  decayedImage.src = `./photos/${photoId}/decayedPhoto?step=${numSteps}&recallVersion=${recallVersion}`;
+  const mobileCompression =
+    usesMobilePhotoRendering() && hasCompression(data.archivePhoto.id, numSteps);
+  const query = new URLSearchParams({ step: numSteps, recallVersion });
+  if (mobileCompression) query.set("compression", "mobile");
+  if (inBackground) query.set("priority", "background");
+  decayedImage.src = `./photos/${photoId}/decayedPhoto?${query}`;
   const focusedPhoto = data.elements.find((photo) =>
     photo.classList.contains("is-selected") && photo.hasAttribute("src"),
   );
   const focusedRecall =
     focusedPhoto && recallVersion > 0 && numSteps === 0
-      ? loadFocusedPhotoSource(decayedImage.src)
+      ? loadFocusedPhotoSource(decayedImage.src, data.archivePhoto.id)
       : undefined;
 
   try {
@@ -564,7 +573,7 @@ async function decayPhoto(data, numSteps, recallVersion, signal, isLive, inBackg
     if (recallVersion > 0 || !data.archivePhoto.src) throw error;
 
     // standalone gitHub pages can still render in browser
-    const canvas = await decay(data.archivePhoto, numSteps);
+    const canvas = await decay(data.archivePhoto, numSteps, undefined, mobileCompression);
     decayedImage.src = canvas.toDataURL();
     await decayedImage.decode(); // wait til decayed image to display is ready
   }

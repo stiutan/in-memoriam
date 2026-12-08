@@ -14,7 +14,7 @@ const storage = new S3Client({
 const bucket = process.env.PHOTO_BUCKET;
 
 // send uploaded bytes to the bucket of original photos
-export async function saveOriginal(filePath, bytes, contentType) {
+export async function saveOriginal(filePath, bytes, contentType, abortSignal) {
   await storage.send(
     new PutObjectCommand({
       Bucket: bucket,
@@ -22,19 +22,45 @@ export async function saveOriginal(filePath, bytes, contentType) {
       Body: bytes,
       ContentType: contentType,
     }),
+    { abortSignal },
   );
 }
 
 // bring bytes back as node buffer for renderer to open
-export async function readOriginal(filePath) {
+export async function readOriginal(filePath, abortSignal) {
   const { Body } = await storage.send(
     new GetObjectCommand({
       Bucket: bucket,
       Key: filePath,
     }),
+    { abortSignal },
   );
 
   return Buffer.from(await Body.transformToByteArray());
+}
+
+// The render cache is optional. A miss or storage outage can fall back to rendering.
+export async function readRenderedPhoto(key) {
+  if (!bucket) return null;
+
+  try {
+    return await readOriginal(key, AbortSignal.timeout(2500));
+  } catch (error) {
+    if (error.name !== "NoSuchKey" && error.$metadata?.httpStatusCode !== 404) {
+      console.warn("Could not read cached photo", error.name);
+    }
+    return null;
+  }
+}
+
+export async function saveRenderedPhoto(key, png) {
+  if (!bucket) return;
+
+  try {
+    await saveOriginal(key, png, "image/png", AbortSignal.timeout(4500));
+  } catch (error) {
+    console.warn("Could not cache rendered photo", error.name);
+  }
 }
 
 // remove an original from the bucket

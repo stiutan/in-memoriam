@@ -30,7 +30,7 @@ export async function addEffects(
   }
 }
 
-export async function decay(image, numSteps, maxEdge = MAX_PHOTO_EDGE) {
+export async function decay(image, numSteps, maxEdge = MAX_PHOTO_EDGE, mobile = false) {
   const base = new Image();
   base.src = image.src;
 
@@ -45,7 +45,9 @@ export async function decay(image, numSteps, maxEdge = MAX_PHOTO_EDGE) {
   const ctx = canvas.getContext("2d");
   ctx.drawImage(base, 0, 0, canvas.width, canvas.height);
 
-  await addEffects(canvas, image.id, numSteps);
+  await addEffects(canvas, image.id, numSteps, (workingCanvas, amount) =>
+    compress(workingCanvas, amount, mobile),
+  );
   return canvas;
 }
 
@@ -78,6 +80,10 @@ function createSeededRandom(seed) {
 // start a repeatable random sequence from an id
 export function createPhotoRandom(id) {
   return createSeededRandom(seedFromPhotoId(id));
+}
+
+export function hasCompression(id, numSteps) {
+  return decayStepsForPhotoId(id, numSteps).includes("compress");
 }
 
 function decayStepsForPhotoId(id, numSteps) {

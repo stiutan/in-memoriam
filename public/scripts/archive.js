@@ -1,4 +1,4 @@
-import { loadFocusedPhotoSource, setUpPhotos } from "./archive-photos.js";
+import { fetchDecaySteps, loadFocusedPhotoSource, setUpPhotos } from "./archive-photos.js";
 import { setUpGalleryParallax } from "./archive-gallery.js";
 import { setUpTimelineLine } from "./archive-timeline.js";
 import { setUpArchiveScrolling } from "./archive-scrolling.js";
@@ -8,8 +8,9 @@ import { setUpPhotoJog } from "./photo-jog.js";
 import { createCaptionDecay, renderDecayedCaption } from "./decays/caption.js";
 
 export async function setUpArchive() {
+  const initialYearsSteps = fetchDecaySteps("y").catch(() => null);
   const archivePhotos = await loadArchivePhotos();
-  const addArchivePhoto = setUpPhotos(archivePhotos);
+  const addArchivePhoto = setUpPhotos(archivePhotos, initialYearsSteps);
   document.addEventListener("photoadded", (event) => {
     addArchivePhoto(withPhotoTimestamp(event.detail));
   });
@@ -133,7 +134,7 @@ function setUpPhotoFocus(archivePhotos, resetParallax) {
     if (!photo.hasAttribute("src") || photo.hasAttribute("srcset")) return;
 
     const thumbnailSrc = photo.src;
-    const focusSrc = await loadFocusedPhotoSource(thumbnailSrc);
+    const focusSrc = await loadFocusedPhotoSource(thumbnailSrc, photo.dataset.photoId);
 
     if (
       focusSrc &&

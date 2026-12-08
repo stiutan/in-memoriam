@@ -46,10 +46,12 @@ app.get("/decay-steps", async (req, res) => {
 
   let nextStepInMs = null;
 
-  const photosFromDb = await getPhotos();
+  const [photosFromDb, checkpoints] = await Promise.all([
+    getPhotos(),
+    getDecayCheckpoints(),
+  ]);
   const photos = [...photosFromBundle, ...photosFromDb.map(withPhotoTimestamp)];
 
-  const checkpoints = await getDecayCheckpoints();
   const checkpointsById = new Map(checkpoints.map((c) => [c.photoId, c]));
   const now = Date.now();
 
@@ -215,7 +217,9 @@ app.get("/photos/:id/decayedPhoto", async (req, res) => {
   const recall = recallVersion > 0 ? await getPhotoRecall(id, recallVersion) : null;
   if (recallVersion > 0 && !recall) return res.sendStatus(404);
 
-  const png = await getDecayedPhoto(photo, step, maxEdge, recall);
+  const mobileCompression = req.query.compression === "mobile";
+  const background = req.query.priority === "background";
+  const png = await getDecayedPhoto(photo, step, maxEdge, recall, mobileCompression, background);
   res.type("png").send(png);
 });
 
