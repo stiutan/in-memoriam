@@ -9,14 +9,15 @@ import { applyRecallDatamosh } from "./recall-datamosh.js";
 
 const photosReady = new Map();
 const photosInProgress = new Map();
-const renderQueue = [];
 const MAX_CACHED_PHOTOS = 80;
 const MAX_CACHE_BYTES = 24 * 1024 * 1024;
-const MAX_ACTIVE_RENDERS = 2;
 // Bump this when the recipe or an existing bundled original changes.
 const RENDER_RECIPE_VERSION = 1;
-let activeRenders = 0;
 let cacheBytes = 0;
+const readCache = createPhotoQueue(6);
+const renderMissingPhoto = createPhotoQueue(2);
+const writeCache = createPhotoQueue(2);
+let pendingCacheWrites = 0;
 
 export function getDecayedPhoto(photo, step, maxEdge, recall, mobile = false, background = false) {
   const variant = mobile ? "mobile" : "standard";
@@ -34,29 +35,34 @@ export function getDecayedPhoto(photo, step, maxEdge, recall, mobile = false, ba
   }
 
   const job = { background };
-  job.promise = new Promise((resolve, reject) => {
-    job.run = async () => {
-      try {
-        const isThumbnail = maxEdge === MAX_PHOTO_EDGE;
-        const stored = isThumbnail ? await readRenderedPhoto(key) : null;
-        const png = stored ?? await renderPhoto(photo, step, maxEdge, recall, mobile);
-        rememberPhoto(key, png);
-        resolve(png);
-        // Let the response go out while the bounded queue finishes writing the cache.
-        if (isThumbnail && !stored) {
-          await saveRenderedPhoto(key, png);
-        }
-      } catch (error) {
-        reject(error);
-      } finally {
-        photosInProgress.delete(key);
-      }
-    };
-  });
+  job.promise = load().finally(() => photosInProgress.delete(key));
   photosInProgress.set(key, job);
-  renderQueue.push(job);
-  drainRenderQueue();
   return job.promise;
+
+  async function load() {
+    const isThumbnail = maxEdge === MAX_PHOTO_EDGE;
+    const stored = isThumbnail
+      ? await readCache(job, () => readRenderedPhoto(key))
+      : null;
+    if (stored) {
+      rememberPhoto(key, stored);
+      return stored;
+    }
+
+    const png = await renderMissingPhoto(job, () =>
+      renderPhoto(photo, step, maxEdge, recall, mobile),
+    );
+    rememberPhoto(key, png);
+
+    // Limit how many finished buffers can be retained for optional cache writes.
+    if (isThumbnail && pendingCacheWrites < 8) {
+      pendingCacheWrites++;
+      writeCache(job, () => saveRenderedPhoto(key, png))
+        .catch(() => {})
+        .finally(() => pendingCacheWrites--);
+    }
+    return png;
+  }
 }
 
 function rememberPhoto(key, png) {
@@ -71,16 +77,26 @@ function rememberPhoto(key, png) {
   cacheBytes += png.length;
 }
 
-function drainRenderQueue() {
-  while (activeRenders < MAX_ACTIVE_RENDERS && renderQueue.length) {
-    const nextVisible = renderQueue.findIndex((job) => !job.background);
-    const [job] = renderQueue.splice(Math.max(0, nextVisible), 1);
-    activeRenders++;
-    job.run().finally(() => {
-      activeRenders--;
-      drainRenderQueue();
-    });
+function createPhotoQueue(limit) {
+  const waiting = [];
+  let active = 0;
+
+  function drain() {
+    while (active < limit && waiting.length) {
+      const nextVisible = waiting.findIndex(({ job }) => !job.background);
+      const [task] = waiting.splice(Math.max(0, nextVisible), 1);
+      active++;
+      Promise.resolve().then(task.run).then(task.resolve, task.reject).finally(() => {
+        active--;
+        drain();
+      });
+    }
   }
+
+  return (job, run) => new Promise((resolve, reject) => {
+    waiting.push({ job, run, resolve, reject });
+    drain();
+  });
 }
 
 export async function renderPhoto(photo, step, maxEdge = MAX_PHOTO_EDGE, recall, mobile = false) {
