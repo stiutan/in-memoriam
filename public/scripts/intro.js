@@ -130,6 +130,7 @@ function setUpIntroAutoExit() {
   const intro = page.querySelector(".intro-container");
   let prevY = window.scrollY;
   let drag = null;
+  let archiveEntryTimer;
 
   const getExitThreshold = () =>
     Math.min(Math.ceil(window.innerHeight / 4), 180);
@@ -169,8 +170,19 @@ function setUpIntroAutoExit() {
     intro.style.cursor = "grab";
   });
 
-  // when user scrolls through 1/4 of intro, we auto scroll to digitla archive
-  window.addEventListener("scroll", () => {
+  function enterArchive() {
+    clearTimeout(archiveEntryTimer);
+    archiveEntryTimer = undefined;
+    if (archive.classList.contains("is-active") ||
+        page.classList.contains("is-exiting-archive")) return;
+
+    archive.classList.add("is-active");
+    title.disabled = false;
+    setUpArchiveNewView();
+  }
+
+  // Mobile browser chrome can change the scroll limit during the smooth scroll.
+  function updateArchiveEntry() {
     const y = window.scrollY;
     const threshold = getExitThreshold();
     const hasReachedThreshold = prevY < threshold && y >= threshold;
@@ -185,12 +197,17 @@ function setUpIntroAutoExit() {
 
     const isArchiveFullyInView = archive.getBoundingClientRect().top <= 1;
     if (isArchiveFullyInView) {
-      archive.classList.add("is-active");
-      title.disabled = false;
-      setUpArchiveNewView();
-    } else if (hasReachedThreshold) {
+      enterArchive();
+    } else if (hasReachedThreshold && archiveEntryTimer === undefined) {
       drag = null;
       archive.scrollIntoView({ behavior: "smooth", block: "start" });
+      archiveEntryTimer = setTimeout(() => {
+        archiveEntryTimer = undefined;
+        if (window.scrollY >= getExitThreshold()) enterArchive();
+      }, 700);
     }
-  });
+  }
+
+  window.addEventListener("scroll", updateArchiveEntry, { passive: true });
+  window.visualViewport?.addEventListener("resize", updateArchiveEntry);
 }

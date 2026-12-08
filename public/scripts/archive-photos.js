@@ -230,6 +230,7 @@ function getGalleryImgPosition(image, numImages, positionsByPhoto) {
 
 function setUpPhotoDecay(archive, positionsByPhoto, initialYearsSteps) {
   const selectedRate = archive.querySelector("[data-rate].is-selected");
+  const content = archive.querySelector(".archive-content");
   const recallVersionsById = new Map();
 
   let rate = selectedRate?.dataset.rate ?? "y";
@@ -358,6 +359,18 @@ function setUpPhotoDecay(archive, positionsByPhoto, initialYearsSteps) {
 
     for (const photo of photosToData.keys()) {
       observer.observe(photo);
+    }
+
+    // Start loading the opening viewport even if the observer is late after a layout change.
+    const viewport = content.getBoundingClientRect();
+    for (const photo of photosToData.keys()) {
+      const rect = photo.getBoundingClientRect();
+      if (rect.width && rect.height &&
+          rect.left < viewport.right && rect.right > viewport.left &&
+          rect.top < viewport.bottom && rect.bottom > viewport.top) {
+        visiblePhotos.add(photo);
+        updatePhoto(photo);
+      }
     }
   });
 
@@ -597,7 +610,7 @@ async function decayPhoto(data, numSteps, recallVersion, signal, isLive, inBackg
     return;
   }
 
-  const delay = Math.random() * 600;
+  const delay = Math.random() * (usesMobilePhotoRendering() ? 120 : 600);
 
   // if a photo fades in, fade in all clones
   for (const element of data.elements) {

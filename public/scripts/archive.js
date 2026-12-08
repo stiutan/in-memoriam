@@ -392,12 +392,13 @@ function centerArchiveView() {
 
 function fadeInArchivePhotos() {
   const delaysByPhotoId = new Map();
+  const stagger = matchMedia("(pointer: coarse), (max-width: 600px)").matches ? 120 : 450;
   document.querySelectorAll(".archive-photos > img").forEach((photo) => {
     if (!photo.hasAttribute("src")) return;
 
     const photoId = photo.dataset.photoId;
     if (!delaysByPhotoId.has(photoId)) {
-      delaysByPhotoId.set(photoId, Math.random() * 450);
+      delaysByPhotoId.set(photoId, Math.random() * stagger);
     }
 
     for (const animation of photo.getAnimations()) {
