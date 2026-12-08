@@ -212,7 +212,15 @@ async function addToArchive() {
 
   try {
     const res = await fetch("./photos", { method: "POST", body });
-    if (!res.ok) throw new Error("Upload failed");
+    if (!res.ok) {
+      const result = await res.json().catch(() => null);
+      const message = result?.error ?? (res.status === 404 || res.status === 405
+        ? "Uploads are unavailable on this site."
+        : "Couldn’t save the photo. Try again.");
+      error.textContent = message;
+      enableForm(form);
+      return;
+    }
 
     const addedPhoto = await res.json();
     await close(Actions.ADD);

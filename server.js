@@ -16,7 +16,7 @@ import {
   saveYearsVisit,
   getDecayCheckpoints,
 } from "./db.js";
-import { saveOriginal } from "./photo-storage.js";
+import { deleteOriginal, saveOriginal } from "./photo-storage.js";
 import {
   hasIsoDateFormat,
   isValidCalendarDate,
@@ -120,7 +120,12 @@ app.post("/photos", uploadPhoto.single("photo"), async (req, res) => {
   const id = randomUUID();
   const filePath = `originals/${id}`;
 
-  await saveOriginal(filePath, file.buffer, file.mimetype);
+  try {
+    await saveOriginal(filePath, file.buffer, file.mimetype);
+  } catch (error) {
+    console.error("Could not save photo to storage", error);
+    return res.status(502).json({ error: "Photo storage is unavailable. Try again." });
+  }
 
   let photo;
 
@@ -148,10 +153,19 @@ app.post("/photos", uploadPhoto.single("photo"), async (req, res) => {
       );
     }
 
-    throw insertError;
+    console.error("Could not save photo details", insertError);
+    return res.status(503).json({ error: "Could not save the photo details. Try again." });
   }
 
   res.status(201).json(photo);
+}, (error, _req, res, next) => {
+  if (!(error instanceof multer.MulterError)) return next(error);
+
+  if (error.code === "LIMIT_FILE_SIZE") {
+    return res.status(413).json({ error: "Choose a photo smaller than 10 MB." });
+  }
+
+  return res.status(400).json({ error: "Could not read the photo upload." });
 });
 
 const renderEdges = new Map([

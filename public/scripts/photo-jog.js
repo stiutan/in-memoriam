@@ -146,7 +146,7 @@ export function setUpPhotoJog(archive, updateLayout) {
   archive.addEventListener("photovisitcomplete", (event) => {
     if (event.target !== selectedPhoto() || motionWindow || pendingRecall) return;
 
-    const { visitId, previousStep, step } = event.detail;
+    const { visitId, step } = event.detail;
     if (visitId !== activeVisit) return;
 
     visitStep = step;
@@ -155,7 +155,7 @@ export function setUpPhotoJog(archive, updateLayout) {
       showStatus("Could not confirm visit.", true);
       return;
     }
-    showStatus(`VISITED: Step ${previousStep} -> ${step}.`, true);
+    updateLayout();
   });
 
   archive.addEventListener("photosourcechange", (event) => {

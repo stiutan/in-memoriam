@@ -432,12 +432,12 @@ function setUpPhotoDecay(archive, positionsByPhoto) {
     const data = photosToData.get(photo);
     if (!data) return;
 
-    const reportVisit = (previousStep, step) => {
+    const reportVisit = (step) => {
       // Local visits can finish before focus has prepared its layout.
       queueMicrotask(() => {
         photo.dispatchEvent(new CustomEvent("photovisitcomplete", {
           bubbles: true,
-          detail: { visitId, previousStep, step },
+          detail: { visitId, step },
         }));
       });
     };
@@ -458,7 +458,7 @@ function setUpPhotoDecay(archive, positionsByPhoto) {
         step: nextStep,
       });
       queueMicrotask(() => refreshDecaySteps());
-      reportVisit(step, nextStep);
+      reportVisit(nextStep);
       return;
     }
 
@@ -467,10 +467,10 @@ function setUpPhotoDecay(archive, positionsByPhoto) {
         method: "POST",
       });
       if (!res.ok) throw new Error(`Could not save visit (${res.status})`);
-      const { previousStep, step } = await res.json();
+      const { step } = await res.json();
       if (rate === "y") {
         refreshDecaySteps();
-        reportVisit(previousStep, step);
+        reportVisit(step);
       } else {
         reportVisit();
       }
@@ -561,7 +561,7 @@ async function decayPhoto(data, numSteps, recallVersion, signal, isLive, inBackg
     await decayedImage.decode();
   } catch (error) {
     if (signal.aborted) return;
-    if (recallVersion > 0) throw error;
+    if (recallVersion > 0 || !data.archivePhoto.src) throw error;
 
     // standalone gitHub pages can still render in browser
     const canvas = await decay(data.archivePhoto, numSteps);

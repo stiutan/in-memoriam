@@ -169,6 +169,6 @@ export function saveYearsVisit(photoId, timestamp) {
       [photoId, new Date(now), savedStep],
     );
 
-    return { ...result.rows[0], previousStep: step };
+    return result.rows[0];
   });
 }
